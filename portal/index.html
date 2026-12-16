@@ -68,7 +68,7 @@
             <li>在 <strong>Zeabur</strong>（全中文介面）或 <strong>Railway</strong> 選擇以 Docker 映像 <code>ghcr.io/aicoding0625/whatschedule:latest</code> 部署（或匯入 <a href="https://github.com/aicoding0625/whatschedule" target="_blank" rel="noreferrer">WhatSchedule GitHub 專案</a>）。</li>
             <li>填入三個環境變數：
               <ul>
-                <li><code>OWNER_USERNAME</code>：你的登入帳號（例如 <code>owner</code>）</li>
+                <li><code>OWNER_USERNAME</code>：你的登入帳號（預設 <code>ws</code>）</li>
                 <li><code>OWNER_PASSWORD</code>：你的登入密碼（至少 8 碼）</li>
                 <li><code>TIMEZONE</code>：<code>Asia/Taipei</code> 或 <code>Asia/Hong_Kong</code></li>
               </ul>
@@ -82,7 +82,7 @@
             <li>在主機建立設定檔（請將密碼換成自己的 8 碼以上密碼）：
               <pre>mkdir -p ~/whatschedule &amp;&amp; cd ~/whatschedule
 cat &lt;&lt;'EOF' &gt; .env
-OWNER_USERNAME=owner
+OWNER_USERNAME=ws
 OWNER_PASSWORD=請換成你自己的8碼以上密碼
 TIMEZONE=Asia/Taipei
 EOF

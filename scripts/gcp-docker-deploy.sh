@@ -10,7 +10,7 @@ main() {
   local VM_NAME="${WTS_GCP_VM:-whatschedule-vm}"
   local IMAGE="${WTS_IMAGE:-ghcr.io/aicoding0625/whatschedule:latest}"
   local TIMEZONE="${WTS_TIMEZONE:-Asia/Taipei}"
-  local OWNER_USERNAME="${WTS_OWNER_USERNAME:-owner}"
+  local OWNER_USERNAME="${WTS_OWNER_USERNAME:-ws}"
   local OWNER_PASSWORD="${OWNER_PASSWORD:-}"
   local SSH_TIMEOUT_SEC="${WTS_SSH_TIMEOUT_SEC:-240}"
 

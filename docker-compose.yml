@@ -9,7 +9,7 @@ services:
       PORT: "3001"
       WHATSCHEDULE_DATA_DIR: "/app/data"
       SINGLE_OWNER_MODE: "true"
-      OWNER_USERNAME: "${OWNER_USERNAME:-owner}"
+      OWNER_USERNAME: "${OWNER_USERNAME:-ws}"
       OWNER_PASSWORD: "${OWNER_PASSWORD:-}"
       SETUP_CODE: "${SETUP_CODE:-}"
       TIMEZONE: "${TIMEZONE:-Asia/Taipei}"

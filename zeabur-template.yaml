@@ -25,8 +25,8 @@ spec:
     - key: OWNER_USERNAME
       type: STRING
       name: 擁有者登入帳號
-      description: 首次登入 WhatSchedule 設定頁用的帳號名稱（預設 owner）
-      default: owner
+      description: 首次登入 WhatSchedule 設定頁用的帳號名稱（預設 ws）
+      default: ws
     - key: OWNER_PASSWORD
       type: STRING
       name: 擁有者登入密碼（至少 8 碼）

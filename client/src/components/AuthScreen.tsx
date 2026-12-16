@@ -201,7 +201,7 @@ export function AuthScreen({ onAuthed }: Props) {
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="例如：wayne（3~32 字元英數）"
+              placeholder="例如：ws（2~32 字元英數）"
               autoComplete="username"
               required
             />

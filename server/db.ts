@@ -203,8 +203,8 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
 export function createUser(username: string, password: string, displayName?: string): User {
   const cleanUsername = username.trim().toLowerCase();
-  if (!/^[a-z0-9._-]{3,32}$/.test(cleanUsername)) {
-    throw new Error('帳號需為 3~32 個英文字母、數字或 . _ -');
+  if (!/^[a-z0-9._-]{2,32}$/.test(cleanUsername)) {
+    throw new Error('帳號需為 2~32 個英文字母、數字或 . _ -');
   }
   if (password.length < 8) {
     throw new Error('密碼長度至少需 8 個字元');
@@ -320,7 +320,7 @@ export function seedRailwayTrialReminderIfNeeded(userId: string): void {
 export function ensureOwnerFromEnv(): void {
   const ownerPassword = (process.env.OWNER_PASSWORD || '').trim();
   if (ownerPassword && countUsers() === 0) {
-    const ownerUsername = (process.env.OWNER_USERNAME || 'owner').trim().toLowerCase();
+    const ownerUsername = (process.env.OWNER_USERNAME || 'ws').trim().toLowerCase();
     const ownerDisplay = (process.env.OWNER_DISPLAY_NAME || ownerUsername).trim();
     try {
       const created = createUser(ownerUsername, ownerPassword, ownerDisplay);
