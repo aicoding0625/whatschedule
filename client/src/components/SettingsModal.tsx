@@ -449,9 +449,9 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 <div style={{ fontSize: 12.5, color: '#1e3a8a', lineHeight: 1.55 }}>
                   統一透過 <strong>OpenRouter</strong> 接入 AI（香港、台灣與全球皆可直連，支援看懂截圖排程）。
                   <br />
-                  • <strong>付費模型</strong>（推薦，例如 <code>qwen/qwen3-vl-235b-a22b-instruct</code>）：穩定不排隊、看圖與中文排程最準，按用量計費。
+                  • <strong>付費模型</strong>（推薦，例如 <code>qwen/qwen3-vl-235b-a22b-instruct</code>）：穩定不排隊、看圖與中文排程最準，按實際用量計費，<strong>個人日常使用儲值幾美元就夠用 1 年</strong>。
                   <br />
-                  • <strong>免費模型</strong>（名稱含 <code>:free</code>）：可零成本試用，但有頻率與額度限制。
+                  • <strong>免費模型</strong>（零成本試用）：例如 <code>openrouter/free</code> 或名稱含 <code>:free</code> 的模型（如 <code>google/gemma-3-27b-it:free</code>），但有頻率與每日額度限制。
                   <br />
                   ※ 實際免費額度、收費標準與可用模型清單一律以{' '}
                   <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">
