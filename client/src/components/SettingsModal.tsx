@@ -432,6 +432,9 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               )}
             </div>
 
+            <details className="settings-section">
+              <summary>⏱️ 時區、預設提醒與 WhatsApp 群組監聽（選填）</summary>
+              <div className="settings-section-body">
             <div className="field-row">
               <div className="field">
                 <label>時區</label>
@@ -577,8 +580,12 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               )}
             </div>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+              </div>
+            </details>
 
+            <details className="settings-section">
+              <summary>☁️ 行事曆同步：Apple iCloud（雙向）與 Google .ics（單向）</summary>
+              <div className="settings-section-body">
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -772,8 +779,12 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               </div>
             </div>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+              </div>
+            </details>
 
+            <details className="settings-section">
+              <summary>🔔 每日定時 WhatsApp 行程摘要推播</summary>
+              <div className="settings-section-body">
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -849,8 +860,12 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               </>
             )}
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+              </div>
+            </details>
 
+            <details className="settings-section">
+              <summary>📱 iPhone 捷徑截圖加行程（進階選配）與看板置頂</summary>
+              <div className="settings-section-body">
             <div className="field">
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Smartphone size={15} color="#7c3aed" />
@@ -917,8 +932,12 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               )}
             </div>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+              </div>
+            </details>
 
+            <details className="settings-section">
+              <summary>🔐 修改擁有者登入密碼</summary>
+              <div className="settings-section-body">
             <div className="field">
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Lock size={15} color="#0f766e" />
@@ -957,8 +976,12 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               </div>
             </div>
 
-            <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '4px 0' }} />
+              </div>
+            </details>
 
+            <details className="settings-section">
+              <summary>💾 資料備份與還原（WAL 安全 SQLite ＋ WhatsApp 憑證）</summary>
+              <div className="settings-section-body">
             <div className="field">
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Download size={15} color="#2563eb" />
@@ -1001,6 +1024,9 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 </div>
               )}
             </div>
+
+              </div>
+            </details>
 
             <div
               style={{

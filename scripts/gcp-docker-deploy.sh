@@ -20,29 +20,7 @@ main() {
   local VM_EXISTS=0
   if gcloud compute instances describe "${VM_NAME}" --zone="${ZONE}" >/dev/null 2>&1; then
     VM_EXISTS=1
-    echo "ℹ️  偵測到主機 ${VM_NAME}（${ZONE}）已存在，將直接保留現有資料並安全更新／確保容器運行。"
-  fi
-
-  if [ "${VM_EXISTS}" -eq 0 ]; then
-    if [ -z "${OWNER_PASSWORD}" ]; then
-      if [ -r /dev/tty ]; then
-        read -r -s -p "請設定擁有者登入密碼（至少 8 碼）：" OWNER_PASSWORD < /dev/tty
-        echo "" > /dev/tty
-      else
-        echo "❌ 無法讀取終端密碼輸入，請改用：OWNER_PASSWORD='你的密碼' bash gcp-docker-deploy.sh"
-        exit 1
-      fi
-    fi
-    if [ "${#OWNER_PASSWORD}" -lt 8 ]; then
-      echo "❌ 密碼長度至少需 8 碼，請重新執行。"
-      exit 1
-    fi
-    case "${OWNER_PASSWORD}" in
-      *$'\n'*|*$'\r'*)
-        echo "❌ 密碼不可包含換行字元，請重新設定。"
-        exit 1
-        ;;
-    esac
+    echo "ℹ️  偵測到主機 ${VM_NAME}（${ZONE}）已存在，將保留既有資料並安全補齊／更新容器。"
   fi
 
   echo "📦 [1/4] 確保本程式所需的 HTTP/HTTPS 防火牆規則（80, 443；3001 不對外）..."
@@ -119,13 +97,39 @@ BOOTEOF
     exit 1
   fi
 
-  echo "🐳 [4/4] 安全寫入設定並啟動 Wtscheduler 容器..."
-  if [ "${VM_EXISTS}" -eq 0 ] || [ -n "${OWNER_PASSWORD}" ]; then
-    # Pass raw literal KEY=VALUE lines over SSH stdin into chmod 600 .env (never in GCP metadata, never shell-expanded)
+  echo "🐳 [4/4] 檢查遠端 .env 設定並啟動 Wtscheduler 容器..."
+  local HAS_REMOTE_ENV=0
+  if gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
+    --command="sudo test -s /opt/wtscheduler/.env" </dev/null >/dev/null 2>&1; then
+    HAS_REMOTE_ENV=1
+  fi
+
+  if [ "${HAS_REMOTE_ENV}" -eq 0 ] || [ -n "${OWNER_PASSWORD}" ]; then
+    if [ -z "${OWNER_PASSWORD}" ]; then
+      if [ -r /dev/tty ]; then
+        read -r -s -p "請設定擁有者登入密碼（至少 8 碼）：" OWNER_PASSWORD < /dev/tty
+        echo "" > /dev/tty
+      else
+        echo "❌ 遠端尚未建立 .env 且無法讀取終端密碼，請改用：OWNER_PASSWORD='你的密碼' bash gcp-docker-deploy.sh"
+        exit 1
+      fi
+    fi
+    if [ "${#OWNER_PASSWORD}" -lt 8 ]; then
+      echo "❌ 密碼長度至少需 8 碼，請重新執行。"
+      exit 1
+    fi
+    case "${OWNER_PASSWORD}" in
+      *$'\n'*|*$'\r'*)
+        echo "❌ 密碼不可包含換行字元，請重新設定。"
+        exit 1
+        ;;
+    esac
+
+    # Atomically write literal KEY=VALUE lines over SSH stdin via temp file + chmod 600 + mv
     printf 'PORT=3001\nWTSCHEDULER_DATA_DIR=/app/data\nSINGLE_OWNER_MODE=true\nOWNER_USERNAME=%s\nOWNER_PASSWORD=%s\nTIMEZONE=%s\n' \
       "${OWNER_USERNAME}" "${OWNER_PASSWORD}" "${TIMEZONE}" | \
       gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
-        --command="sudo mkdir -p /opt/wtscheduler/data && sudo tee /opt/wtscheduler/.env >/dev/null && sudo chmod 600 /opt/wtscheduler/.env"
+        --command="sudo mkdir -p /opt/wtscheduler/data && sudo tee /opt/wtscheduler/.env.tmp >/dev/null && sudo chmod 600 /opt/wtscheduler/.env.tmp && sudo mv /opt/wtscheduler/.env.tmp /opt/wtscheduler/.env"
   fi
 
   gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet --command="

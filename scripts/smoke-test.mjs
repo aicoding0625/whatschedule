@@ -115,6 +115,28 @@ try {
   });
   assert(hRes.status === 400, '/api/shortcut accepts X-Shortcut-Token header');
 
+  // Pairing code auth & E.164 phone validation
+  const pairUnauth = await fetch(`${srv.base}/api/whatsapp/pairing-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phoneNumber: '85291234567' }),
+  });
+  assert(pairUnauth.status === 401, '/api/whatsapp/pairing-code requires owner session auth');
+
+  const pairLocalZero = await fetch(`${srv.base}/api/whatsapp/pairing-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie1 },
+    body: JSON.stringify({ phoneNumber: '0912345678' }),
+  });
+  assert(pairLocalZero.status === 400, '/api/whatsapp/pairing-code rejects local number starting with 0');
+
+  const pairShort = await fetch(`${srv.base}/api/whatsapp/pairing-code`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie1 },
+    body: JSON.stringify({ phoneNumber: '12345' }),
+  });
+  assert(pairShort.status === 400, '/api/whatsapp/pairing-code rejects short invalid phone number');
+
   // Change password + session invalidation
   const chg = await fetch(`${srv.base}/api/auth/change-password`, {
     method: 'POST',
@@ -242,7 +264,10 @@ case "$CMD" in
     ;;
   "compute ssh"*)
     for arg in "$@"; do
-      if [[ "$arg" == *"tee /opt/wtscheduler/.env"* ]]; then
+      if [[ "$arg" == *"test -s /opt/wtscheduler/.env"* ]]; then
+        [ -s "${envOut}" ] && exit 0 || exit 1
+      fi
+      if [[ "$arg" == *"tee /opt/wtscheduler/.env.tmp"* ]]; then
         cat > "${envOut}"
       fi
     done
@@ -273,7 +298,7 @@ exit 0
     'GCP .env receives exact literal special-char OWNER_PASSWORD without quotes/expansion'
   );
 
-  // Second run (idempotent rerun when VM already exists): must succeed without error
+  // Second run (idempotent rerun when VM already exists AND .env exists): must succeed without error
   execFileSync('bash', ['scripts/gcp-docker-deploy.sh'], {
     env: {
       ...process.env,
@@ -283,6 +308,23 @@ exit 0
     stdio: 'pipe',
   });
   console.log('✅ scripts/gcp-docker-deploy.sh is idempotent on existing VM');
+
+  // Third run: simulate first-run timeout recovery (VM exists, but .env missing!) -> rerun creates .env & succeeds
+  fs.rmSync(envOut, { force: true });
+  execFileSync('bash', ['scripts/gcp-docker-deploy.sh'], {
+    env: {
+      ...process.env,
+      PATH: `${mockDir}:${process.env.PATH}`,
+      OWNER_PASSWORD: SPECIAL_PWD,
+      WTS_SSH_TIMEOUT_SEC: '10',
+    },
+    stdio: 'pipe',
+  });
+  const recoveredEnv = fs.readFileSync(envOut, 'utf8');
+  assert(
+    recoveredEnv.includes(`OWNER_PASSWORD=${SPECIAL_PWD}\n`),
+    'GCP rerun recovers missing .env after prior timeout'
+  );
 } finally {
   fs.rmSync(mockDir, { recursive: true, force: true });
 }

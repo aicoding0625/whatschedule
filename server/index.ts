@@ -56,7 +56,7 @@ import {
 } from './icloud.js';
 import { sendDigestNow, startReminderScheduler, stopReminderScheduler } from './scheduler.js';
 import type { AppSettings, ChatMessageLog, WhatsAppStatus } from './types.js';
-import { whatsappPool } from './whatsapp.js';
+import { PairingError, whatsappPool } from './whatsapp.js';
 
 process.on('unhandledRejection', (reason) => {
   console.error('[Process] Unhandled Rejection:', reason);
@@ -1024,6 +1024,21 @@ app.post('/api/whatsapp/connect', requireAuth, (req: AuthedRequest, res) => {
     console.error(`[API] WhatsApp connect error (${req.user!.id}):`, err);
   });
   res.json({ status: session.getStatus() });
+});
+
+app.post('/api/whatsapp/pairing-code', requireAuth, authRateLimit, async (req: AuthedRequest, res) => {
+  const phoneNumber = typeof req.body?.phoneNumber === 'string' ? req.body.phoneNumber : '';
+  const session = whatsappPool.getSession(req.user!.id);
+  try {
+    const status = await session.requestPairingCode(phoneNumber);
+    res.json({ status, pairingCode: status.pairingCode });
+  } catch (err) {
+    const statusCode = err instanceof PairingError ? err.statusCode : 400;
+    res.status(statusCode).json({
+      error: err instanceof Error ? err.message : '無法產生配對碼',
+      status: session.getStatus(),
+    });
+  }
 });
 
 app.post('/api/whatsapp/disconnect', requireAuth, async (req: AuthedRequest, res) => {

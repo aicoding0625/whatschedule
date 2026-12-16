@@ -91,6 +91,8 @@ export type WhatsAppConnectionState = 'disconnected' | 'connecting' | 'qr' | 'co
 export interface WhatsAppStatus {
   state: WhatsAppConnectionState;
   qrDataUrl: string | null;
+  pairingCode: string | null;
+  pairingCooldownUntil: number | null;
   phoneNumber: string | null;
   userName: string | null;
   selfJid: string | null;

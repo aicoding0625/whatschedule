@@ -77,6 +77,13 @@
           <div class="step-num">2</div>
           <h3>選擇部署方式：免費 Google Cloud（推薦）或 PaaS 月費平台</h3>
         </div>
+        <div class="callout callout-info" style="margin:0 0 14px;">
+          <strong>📱 你手上有電腦嗎？（設備選擇建議）</strong>
+          • <strong>手上有電腦</strong> → 推薦 <strong>選項 A（Google Cloud 免費機）</strong>，零主機月費。<br />
+          • <strong>只有一支手機</strong> → 建議選 <strong>選項 B（Zeabur 月費全網頁介面）</strong>，或先借電腦花 5 分鐘跑完 GCP 免費機部署，之後日常 100% 用手機即可。<br />
+          • 若堅持純手機開 Cloud Shell 跑 GCP：畫面較窄且切 App 較易斷線（若中途逾時斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 會自動補齊設定）。
+        </div>
+
         <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
           為確保 WhatsApp 24 小時穩定在線不休眠，<strong>請選擇支援常駐容器與持久硬碟（<code>/app/data</code>）的方案</strong>。想零月費首推 <strong>Google Cloud</strong>；想全介面輕鬆上手則選 <strong>PaaS</strong>：
         </p>
@@ -142,7 +149,12 @@
         <ol>
           <li>開啟剛部署好的專屬 HTTPS 網址，使用剛設定的帳號密碼登入。</li>
           <li><strong>AI 設定</strong>：貼上 OpenRouter API Key，按「測試 AI 連線」確認綠燈。</li>
-          <li><strong>WhatsApp 連線</strong>：點擊「產生 QR Code」，用手機 WhatsApp「已連結裝置」掃描即可連線（預設僅回應你「傳訊息給自己」的對話，不會打擾別人）。</li>
+          <li><strong>WhatsApp 連線</strong>：
+            <ul>
+              <li><strong>只有一支手機（推薦）</strong>：點「單支手機 8 碼配對」→ 輸入含國碼手機號（如 <code>85291234567</code>）→ 一鍵複製 8 碼 → 貼到手機 WhatsApp「已連結裝置 → 改用電話號碼連結」即可單機完成！</li>
+              <li><strong>有電腦或第二支手機</strong>：切到「掃描 QR Code」直接掃碼連線。</li>
+            </ul>
+          </li>
           <li><strong>行事曆同步（選填）</strong>：
             <ul>
               <li><strong>Apple iCloud（雙向同步）</strong>：輸入 Apple ID 與 App 專用密碼，讀取並勾選 iPhone 日曆。</li>
@@ -165,10 +177,10 @@
       </article>
     </div>
 
-    <h2 class="section-title" id="shortcut">📱 iPhone「分享截圖直接加行程」捷徑設定</h2>
+    <h2 class="section-title" id="shortcut">📱 iPhone「分享截圖直接加行程」捷徑設定（進階選配）</h2>
     <div class="step">
       <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-        為避免個人金鑰外洩到伺服器存取日誌，Wtscheduler 採用 <strong>HTTP Header 驗證</strong>（已停用網址 <code>?token=</code> 參數）：
+        <strong>免設捷徑也能用</strong>：平常直接把截圖傳進 WhatsApp 聊天室就能排程！若你想在 iPhone 截圖後直接從「分享表單」一鍵送出，再參考以下進階設定（採用 <strong>HTTP Header 驗證</strong>，已停用網址 <code>?token=</code>）：
       </p>
       <ol>
         <li>登入 Wtscheduler 設定頁 → 複製你的專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
@@ -225,5 +237,27 @@
       Wtscheduler · 個人自架優先 · 此靜態引導頁不收集任何 Cookie 或使用者資料
     </footer>
   </div>
+  <script>
+    document.querySelectorAll('pre').forEach((pre) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'pre-wrap';
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(pre);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy-btn';
+      btn.textContent = '複製';
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(pre.textContent.trim());
+          btn.textContent = '已複製 ✓';
+          setTimeout(() => (btn.textContent = '複製'), 1800);
+        } catch {
+          btn.textContent = '請手動複製';
+        }
+      });
+      wrap.appendChild(btn);
+    });
+  </script>
 </body>
 </html>

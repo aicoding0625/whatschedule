@@ -148,6 +148,11 @@ export const api = {
     request<{ status: WhatsAppStatus }>('/api/whatsapp/connect', { method: 'POST' }).then(
       (r) => r.status
     ),
+  requestWhatsAppPairingCode: (phoneNumber: string) =>
+    request<{ status: WhatsAppStatus; pairingCode: string | null }>('/api/whatsapp/pairing-code', {
+      method: 'POST',
+      body: JSON.stringify({ phoneNumber }),
+    }).then((r) => r.status),
   disconnectWhatsApp: () =>
     request<{ status: WhatsAppStatus }>('/api/whatsapp/disconnect', { method: 'POST' }).then(
       (r) => r.status

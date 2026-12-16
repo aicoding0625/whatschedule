@@ -22,6 +22,8 @@ import type { AppSettings, User, WhatsAppStatus } from './types';
 const INITIAL_WA_STATUS: WhatsAppStatus = {
   state: 'disconnected',
   qrDataUrl: null,
+  pairingCode: null,
+  pairingCooldownUntil: null,
   phoneNumber: null,
   userName: null,
   selfJid: null,

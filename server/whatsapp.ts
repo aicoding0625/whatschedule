@@ -62,11 +62,39 @@ function getImageMimeType(msg: WAMessage): string | null {
   return m.imageMessage.mimetype || 'image/jpeg';
 }
 
+export class PairingError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.statusCode = statusCode;
+  }
+}
+
+export function normalizePairingPhone(raw: string): string {
+  const cleaned = raw.replace(/[\s\-()+]/g, '');
+  if (!/^\d+$/.test(cleaned)) {
+    throw new PairingError('請輸入純數字手機號碼（含國碼，例如 85291234567 或 886912345678）', 400);
+  }
+  if (cleaned.startsWith('0')) {
+    throw new PairingError(
+      '請加上國際區碼並去掉開頭的 0（例如台灣 0912345678 請填 886912345678，香港請填 85291234567）',
+      400
+    );
+  }
+  if (cleaned.length < 8 || cleaned.length > 15) {
+    throw new PairingError('手機號碼長度不正確（含國碼需 8～15 碼）', 400);
+  }
+  return cleaned;
+}
+
 export class WhatsAppSession {
   readonly userId: string;
   private readonly authDir: string;
   private readonly pool: WhatsAppPool;
   private sock: WASocket | null = null;
+  private socketOpenedAt = 0;
+  private pairingInFlight = false;
+  private qrWaiters: Array<() => void> = [];
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectAttempts = 0;
   private manualDisconnect = false;
@@ -74,6 +102,8 @@ export class WhatsAppSession {
   private status: WhatsAppStatus = {
     state: 'disconnected',
     qrDataUrl: null,
+    pairingCode: null,
+    pairingCooldownUntil: null,
     phoneNumber: null,
     userName: null,
     selfJid: null,
@@ -116,7 +146,12 @@ export class WhatsAppSession {
   }
 
   async connect(): Promise<void> {
-    if (this.sock && (this.status.state === 'connecting' || this.status.state === 'connected')) {
+    if (
+      this.sock &&
+      (this.status.state === 'connecting' ||
+        this.status.state === 'connected' ||
+        this.status.state === 'qr')
+    ) {
       return;
     }
 
@@ -127,7 +162,7 @@ export class WhatsAppSession {
     }
 
     fs.mkdirSync(this.authDir, { recursive: true });
-    this.setStatus({ state: 'connecting', qrDataUrl: null, lastError: null });
+    this.setStatus({ state: 'connecting', qrDataUrl: null, pairingCode: null, lastError: null });
 
     try {
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
@@ -149,6 +184,7 @@ export class WhatsAppSession {
       });
 
       this.sock = sock;
+      this.socketOpenedAt = Date.now();
 
       sock.ev.on('creds.update', saveCreds);
 
@@ -158,7 +194,10 @@ export class WhatsAppSession {
         if (qr) {
           try {
             const qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
+            // Preserve active pairingCode on subsequent QR rotations
             this.setStatus({ state: 'qr', qrDataUrl, lastError: null });
+            const waiters = this.qrWaiters.splice(0);
+            for (const w of waiters) w();
           } catch (err) {
             console.error(`[WhatsApp:${this.userId}] QR DataURL error:`, err);
           }
@@ -173,6 +212,8 @@ export class WhatsAppSession {
           this.setStatus({
             state: 'connected',
             qrDataUrl: null,
+            pairingCode: null,
+            pairingCooldownUntil: null,
             phoneNumber,
             userName: sock.user?.name || null,
             selfJid,
@@ -187,17 +228,21 @@ export class WhatsAppSession {
           const isReplaced = statusCode === DisconnectReason.connectionReplaced;
           const errMessage = lastDisconnect?.error?.message || null;
 
-          this.sock = null;
+          if (this.sock === sock) {
+            this.sock = null;
+            this.socketOpenedAt = 0;
+          }
 
           if (isLoggedOut) {
             fs.rmSync(this.authDir, { recursive: true, force: true });
             this.setStatus({
               state: 'disconnected',
               qrDataUrl: null,
+              pairingCode: null,
               phoneNumber: null,
               userName: null,
               selfJid: null,
-              lastError: 'WhatsApp 已登出，請重新掃描 QR Code 連線。',
+              lastError: 'WhatsApp 已登出，請重新配對或掃描 QR Code 連線。',
             });
             return;
           }
@@ -207,6 +252,7 @@ export class WhatsAppSession {
             this.setStatus({
               state: 'disconnected',
               qrDataUrl: null,
+              pairingCode: null,
               lastError:
                 '此 WhatsApp 連線已被另一個實例或裝置取代，已停止自動重連以防互踢。請確認沒有重複運行中的實例後，再手動點擊「連結 WhatsApp」。',
             });
@@ -217,16 +263,19 @@ export class WhatsAppSession {
             this.setStatus({
               state: 'disconnected',
               qrDataUrl: null,
+              pairingCode: null,
               lastError: null,
             });
             return;
           }
 
+          // Invalidate any uncompleted pairing code when the socket closes
           const delayMs = Math.min(60_000, 3_000 * Math.pow(2, this.reconnectAttempts));
           this.reconnectAttempts = Math.min(this.reconnectAttempts + 1, 5);
           this.setStatus({
             state: 'connecting',
             qrDataUrl: null,
+            pairingCode: null,
             lastError: errMessage,
           });
           this.reconnectTimer = setTimeout(() => {
@@ -250,6 +299,70 @@ export class WhatsAppSession {
       console.error(`[WhatsApp:${this.userId}] connect error:`, err);
       this.sock = null;
       this.setStatus({ state: 'disconnected', qrDataUrl: null, lastError: errMsg });
+    }
+  }
+
+  async requestPairingCode(rawPhone: string): Promise<WhatsAppStatus> {
+    if (this.status.state === 'connected') {
+      throw new PairingError('WhatsApp 已連線，無需重新配對', 409);
+    }
+
+    const phone = normalizePairingPhone(rawPhone);
+    const now = Date.now();
+    if (this.status.pairingCooldownUntil && now < this.status.pairingCooldownUntil) {
+      const remain = Math.ceil((this.status.pairingCooldownUntil - now) / 1000);
+      throw new PairingError(`請等待 ${remain} 秒後再重新產生配對碼（避免觸發 WhatsApp 風控）`, 429);
+    }
+    if (this.pairingInFlight) {
+      throw new PairingError('正在產生配對碼，請稍候...', 429);
+    }
+
+    this.pairingInFlight = true;
+    try {
+      // If an unlinked socket has been open > 15s, close it first so we get a fresh pairing window without duplicate sockets
+      if (this.sock && Date.now() - this.socketOpenedAt > 15_000) {
+        await this.disconnect();
+        await new Promise((r) => setTimeout(r, 300));
+      }
+
+      if (!this.sock) {
+        await this.connect();
+      }
+
+      // Wait until the socket emits its first QR readiness event (max 15s)
+      if (this.status.state !== 'qr') {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            this.qrWaiters = this.qrWaiters.filter((fn) => fn !== onReady);
+            reject(new PairingError('等待 WhatsApp 連線逾時，請稍後再試', 504));
+          }, 15_000);
+          const onReady = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+          this.qrWaiters.push(onReady);
+        });
+      }
+
+      if (!this.sock) {
+        throw new PairingError('WhatsApp 連線已中斷，請重新點擊產生配對碼', 503);
+      }
+
+      const rawCode = await this.sock.requestPairingCode(phone);
+      const formatted =
+        rawCode && rawCode.length === 8
+          ? `${rawCode.slice(0, 4)}-${rawCode.slice(4)}`
+          : rawCode;
+
+      this.setStatus({
+        pairingCode: formatted || null,
+        pairingCooldownUntil: Date.now() + 60_000,
+        lastError: null,
+      });
+
+      return this.getStatus();
+    } finally {
+      this.pairingInFlight = false;
     }
   }
 
