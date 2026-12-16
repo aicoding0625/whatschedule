@@ -165,39 +165,9 @@ chmod 600 .env</pre>
       </article>
     </div>
 
-    <h2 class="section-title">更多功能與常見問題</h2>
+    <h2 class="section-title">常見問題</h2>
 
     <div class="faq-list">
-      <details class="faq" id="shortcut">
-        <summary>📱 iPhone 截圖一鍵分享捷徑（進階選配）</summary>
-        <div class="faq-body">
-          <p>平常直接把截圖傳到 WhatsApp 就能自動排程；若想在 iPhone 截圖後從「分享」選單一鍵送出，可依以下步驟設定：</p>
-          <ol>
-            <li>登入你的 WhatSchedule 設定頁，複製專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
-            <li>在 iPhone「捷徑」App 新增捷徑，勾選「在分享表單中顯示」，接收類型選「影像」。</li>
-            <li>依序加入動作：「調整影像大小（寬度 <code>1280</code>）」→「轉換影像為 <code>JPEG</code>」→「使用 Base64 編碼」→「取得 URL 內容」：
-              <ul>
-                <li>URL：<code>https://你的網址/api/shortcut</code>，方法選 <code>POST</code></li>
-                <li>標頭新增 <code>X-Shortcut-Token</code>，貼上你的 Shortcut Token</li>
-                <li>要求內文（JSON）新增文字欄位 <code>imageBase64</code> = Base64 編碼結果</li>
-              </ul>
-            </li>
-            <li>最後加入「取得辭典值（鍵為 <code>reply</code>）」→「顯示通知」即完成。</li>
-          </ol>
-        </div>
-      </details>
-
-      <details class="faq" id="migration">
-        <summary>🔄 如何備份資料或搬遷到新主機？</summary>
-        <div class="faq-body">
-          <ol>
-            <li>在舊主機的設定頁點擊「<strong>匯出完整備份 (.tar.gz)</strong>」下載備份檔。</li>
-            <li><strong>先停止舊主機服務</strong>（避免新舊主機同時連線 WhatsApp 導致登出）。</li>
-            <li>在新主機的設定頁點擊「<strong>匯入備份還原</strong>」上傳檔案，等待自動重啟後用原帳密登入即可，無需重新配對 WhatsApp。</li>
-          </ol>
-        </div>
-      </details>
-
       <details class="faq">
         <summary>🔑 忘記登入密碼怎麼辦？</summary>
         <div class="faq-body">
