@@ -543,13 +543,15 @@ app.get('/api/backup/export', requireAuth, async (_req: AuthedRequest, res) => {
     fs.mkdirSync(stageDir, { recursive: true });
     await backupDatabase(path.join(stageDir, 'whatschedule.db'));
 
-    const waAuthSrc = path.join(getDataDir(), 'wa-auth');
-    if (fs.existsSync(waAuthSrc)) {
-      fs.cpSync(waAuthSrc, path.join(stageDir, 'wa-auth'), { recursive: true });
-    }
-
     const archivePath = path.join(tmpDir, 'backup.tar.gz');
-    await execFileAsync('tar', ['-czf', archivePath, '-C', stageDir, '.']);
+    const dataDir = getDataDir();
+    const waAuthSrc = path.join(dataDir, 'wa-auth');
+    const tarArgs = ['-czf', archivePath, '-C', stageDir, 'whatschedule.db'];
+    if (fs.existsSync(waAuthSrc)) {
+      // Pack wa-auth directly via tar (non-blocking) and exclude transient Baileys message-* cache files
+      tarArgs.push('--exclude=message-*', '--exclude=*.bak', '-C', dataDir, 'wa-auth');
+    }
+    await execFileAsync('tar', tarArgs);
 
     const stamp = new Date().toISOString().slice(0, 10);
     res.setHeader('Content-Type', 'application/gzip');
@@ -688,7 +690,10 @@ app.post(
         await backupDatabase(path.join(rollbackDir, 'whatschedule.db'));
       }
       if (fs.existsSync(liveWaAuth)) {
-        fs.cpSync(liveWaAuth, path.join(rollbackDir, 'wa-auth'), { recursive: true });
+        await fs.promises.cp(liveWaAuth, path.join(rollbackDir, 'wa-auth'), {
+          recursive: true,
+          filter: (src) => !path.basename(src).startsWith('message-'),
+        });
       }
 
       // Gracefully stop scheduler, Baileys, and SQLite before swapping files

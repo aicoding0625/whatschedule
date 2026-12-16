@@ -52,7 +52,8 @@ try {
     console.log(`📱 正在複製 WhatsApp 登入憑證（略過符號連結）...`);
     fs.cpSync(waAuthSrc, waAuthDest, {
       recursive: true,
-      filter: (src) => !fs.lstatSync(src).isSymbolicLink(),
+      filter: (src) =>
+        !fs.lstatSync(src).isSymbolicLink() && !path.basename(src).startsWith('message-'),
     });
     tarEntries.push('wa-auth');
   }
