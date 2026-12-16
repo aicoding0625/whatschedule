@@ -111,6 +111,12 @@ BOOTEOF
     echo "🖥️  [2/4] 沿用既有主機 ${VM_NAME}（不重建、不刪資料）..."
   fi
 
+  # Pre-generate passphrase-free SSH key for first-time Cloud Shell users to avoid interactive prompts
+  if [ ! -f "${HOME}/.ssh/google_compute_engine" ]; then
+    mkdir -p "${HOME}/.ssh" && chmod 700 "${HOME}/.ssh"
+    ssh-keygen -t rsa -N "" -f "${HOME}/.ssh/google_compute_engine" -q || true
+  fi
+
   echo "⏳ [3/4] 等待主機 SSH 與 Docker／Caddy 初始化完成（最多 ${SSH_TIMEOUT_SEC} 秒）..."
   local DEADLINE=$(( $(date +%s) + SSH_TIMEOUT_SEC ))
   local READY=0
