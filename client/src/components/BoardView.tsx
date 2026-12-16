@@ -6,6 +6,7 @@ import {
   Clock,
   MapPin,
   RefreshCw,
+  Settings,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CalendarEvent, TodoItem } from '../types';
@@ -233,6 +234,16 @@ export function BoardView() {
     <div className="board-shell">
       <header className="board-topbar">
         <div className="board-brand">
+          <a
+            href="/"
+            className="btn btn-sm"
+            style={{ flexShrink: 0, textDecoration: 'none', padding: '6px 10px' }}
+            title="回到設定頁"
+            aria-label="回到設定頁"
+          >
+            <Settings size={15} />
+            設定
+          </a>
           <div className="brand-icon" style={{ width: 32, height: 32, flexShrink: 0 }}>
             <CalendarDays size={18} />
           </div>
