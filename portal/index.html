@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wtscheduler — 個人專屬 WhatsApp AI 行事曆助理（零終端機自架指南）</title>
+  <meta name="description" content="完全自架、零資料留存、免終端機一鍵部署的個人 WhatsApp AI 行事曆與待辦助理。" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <div class="brand">
+        <div class="brand-badge">📅</div>
+        <span>Wtscheduler</span>
+      </div>
+      <span class="nav-pill">100% 純靜態引導站 · 零資料儲存</span>
+    </nav>
+
+    <header class="hero">
+      <h1>你的個人 WhatsApp AI 行事曆助理</h1>
+      <p>
+        不用開終端機、不用懂 Linux、不把你的私密行程與 API Key 交給第三方。<br />
+        10 分鐘內一鍵開好屬於自己的雲端容器，之後所有排程、截圖加行程、每日提醒全部在 WhatsApp 完成。
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#deploy">🚀 開始 10 分鐘免終端機部署</a>
+        <a class="btn btn-secondary" href="#shortcut">📱 iPhone 截圖捷徑設定</a>
+        <a class="btn btn-secondary" href="#migration">🔄 舊主機安全搬遷</a>
+      </div>
+    </header>
+
+    <section class="grid-3">
+      <div class="card">
+        <h3>🔒 本站零儲存</h3>
+        <p>
+          此公開引導站完全是純靜態網頁（Cloudflare Pages），沒有任何資料庫與後端伺服器，絕不接觸你的帳號、API Key 或對話內容。
+        </p>
+      </div>
+      <div class="card">
+        <h3>🖱️ 零黑底白字終端機</h3>
+        <p>
+          採用標準 Docker 與 PaaS 一鍵樣板（Zeabur／Railway），自動配發免費 HTTPS 與持久儲存卷，無需 SSH 或手動設定防火牆。
+        </p>
+      </div>
+      <div class="card">
+        <h3>💬 日常全在 WhatsApp</h3>
+        <p>
+          自架本體僅提供極簡設定頁與唯讀 <code>/board</code> 看板。設定完成後，加行程、查待辦、傳截圖全部直接對 WhatsApp 說。
+        </p>
+      </div>
+    </section>
+
+    <h2 class="section-title" id="deploy">🚀 四步驟完成個人專屬部署</h2>
+
+    <div class="step-list">
+      <article class="step">
+        <div class="step-header">
+          <div class="step-num">1</div>
+          <h3>準備一組 AI API Key（推薦 OpenRouter）</h3>
+        </div>
+        <ul>
+          <li>前往 <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">OpenRouter API Keys</a> 註冊並建立一組 API Key（支援香港、台灣與全球直連，無地區封鎖）。</li>
+          <li>建議儲值 US$5～10，系統預設使用高性價比視覺模型 <code>qwen/qwen3-vl-235b-a22b-instruct</code>（可直接看懂手機截圖加行程），每次對話成本極低。</li>
+          <li>（選用）若要與 iPhone 內建「行事曆」雙向同步，可到 <a href="https://account.apple.com/" target="_blank" rel="noreferrer">Apple Account</a> 產生一組「App 專用密碼」。</li>
+        </ul>
+      </article>
+
+      <article class="step">
+        <div class="step-header">
+          <div class="step-num">2</div>
+          <h3>選擇 PaaS 平台一鍵啟動（免終端機、自動 HTTPS）</h3>
+        </div>
+        <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
+          為避免 WhatsApp 連線被休眠斷線或雙重部署互踢，<strong>請務必選擇支援常駐容器與持久卷（<code>/app/data</code>）的方案</strong>：
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>平台</th>
+              <th>預估費用</th>
+              <th>特點與適用對象</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Zeabur（首選）</strong></td>
+              <td>Dev Plan 約 US$5 / 月</td>
+              <td>全中文介面、掛載 <code>/app/data</code> 卷自動啟用「先停舊再起新」防 WhatsApp 互踢、自動配發 <code>.zeabur.app</code> HTTPS 網址。</td>
+            </tr>
+            <tr>
+              <td><strong>Railway（備案）</strong></td>
+              <td>Hobby Plan 約 US$5 / 月</td>
+              <td>原生支援本專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載 Volume 至 <code>/app/data</code> 即可常駐。</td>
+            </tr>
+          </tbody>
+        </table>
+        <ol>
+          <li>在 Zeabur 或 Railway 匯入 Wtscheduler 樣板／Git 儲存庫。</li>
+          <li>在環境變數填入：
+            <ul>
+              <li><code>OWNER_USERNAME</code>：你的登入帳號（例如 <code>owner</code>）</li>
+              <li><code>OWNER_PASSWORD</code>：你的登入密碼（<strong>至少 8 碼</strong>；首次啟動建立唯一擁有者後，公開註冊將<strong>永久關閉</strong>）</li>
+              <li><code>TIMEZONE</code>：<code>Asia/Taipei</code> 或 <code>Asia/Hong_Kong</code></li>
+            </ul>
+          </li>
+          <li>確認已掛載持久儲存卷至 <code>/app/data</code>，按下部署，約 1～2 分鐘即獲得專屬 HTTPS 網址。</li>
+        </ol>
+      </article>
+
+      <article class="step">
+        <div class="step-header">
+          <div class="step-num">3</div>
+          <h3>登入設定頁完成四項連線</h3>
+        </div>
+        <ol>
+          <li>開啟剛部署好的專屬 HTTPS 網址，使用剛設定的帳號密碼登入。</li>
+          <li><strong>AI 設定</strong>：貼上 OpenRouter API Key，按「測試 AI 連線」確認綠燈。</li>
+          <li><strong>WhatsApp 連線</strong>：點擊「產生 QR Code」，用手機 WhatsApp「已連結裝置」掃描即可連線（預設僅回應你「傳訊息給自己」的對話，不會打擾別人）。</li>
+          <li><strong>行事曆同步（選填）</strong>：
+            <ul>
+              <li><strong>Apple iCloud（雙向同步）</strong>：輸入 Apple ID 與 App 專用密碼，讀取並勾選 iPhone 日曆。</li>
+              <li><strong>Google 日曆（單向匯入）</strong>：貼上 Google 日曆的「iCal 格式私密網址（<code>.ics</code>）」。</li>
+            </ul>
+          </li>
+        </ol>
+      </article>
+
+      <article class="step">
+        <div class="step-header">
+          <div class="step-num">4</div>
+          <h3>日常使用：一切都在 WhatsApp 完成</h3>
+        </div>
+        <ul>
+          <li>在 WhatsApp 傳一句話：「明天下午 3 點在信義區開會，提前 30 分鐘提醒我」或直接丟一張機票／訂位截圖。</li>
+          <li>傳「看行事曆」或「看待辦」，AI 會單獨回傳你的 <code>https://你的網址/board</code> 連結，長按釘選置頂即可隨時一鍵開啟手機唯讀看板。</li>
+          <li>系統會自動於每日 <code>07:30 / 11:30 / 17:30</code> 提醒今日剩餘行程，並於每晚 <code>23:00</code> 預告明天至週日的行程與未完成待辦。</li>
+        </ul>
+      </article>
+    </div>
+
+    <h2 class="section-title" id="shortcut">📱 iPhone「分享截圖直接加行程」捷徑設定</h2>
+    <div class="step">
+      <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
+        為避免個人金鑰外洩到伺服器存取日誌，Wtscheduler 採用 <strong>HTTP Header 驗證</strong>（已停用網址 <code>?token=</code> 參數）：
+      </p>
+      <ol>
+        <li>登入 Wtscheduler 設定頁 → 複製你的專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
+        <li>在 iPhone「捷徑」App 建立新捷徑，勾選「在分享表單中顯示」，接收類型選擇「影像」。</li>
+        <li>依序加入動作：
+          <ul>
+            <li>「調整影像大小」：寬度 <code>1280</code>（加快上傳速度）</li>
+            <li>「轉換影像」：轉為 <code>JPEG</code></li>
+            <li>「使用 Base64 編碼」：編碼上一步影像</li>
+            <li>「取得 URL 內容」：
+              <ul>
+                <li>URL：<code>https://你的網址/api/shortcut</code></li>
+                <li>方法：<code>POST</code></li>
+                <li>標頭（Headers）：新增 <code>X-Shortcut-Token</code>，值貼上你的 Shortcut Token</li>
+                <li>要求內文（JSON）：新增文字欄位 <code>imageBase64</code> = Base64 編碼結果</li>
+              </ul>
+            </li>
+            <li>「取得辭典值」取出 <code>reply</code> → 「顯示通知」。</li>
+          </ul>
+        </li>
+      </ol>
+      <div class="callout callout-info">
+        <strong>安全提醒</strong>
+        若你是從舊版 <code>?token=</code> 升級，更新捷徑改用 <code>X-Shortcut-Token</code> 後，請順手到設定頁按「輪換 Token」讓舊金鑰立即失效。
+      </div>
+    </div>
+
+    <h2 class="section-title" id="migration">🔄 既有主機（/opt/wtscheduler）無痛搬遷</h2>
+    <div class="step">
+      <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
+        SQLite 採用 WAL 模式，直接複製檔案容易漏掉尚未寫回主檔的紀錄。搬遷時請依以下順序操作：
+      </p>
+      <ol>
+        <li>登入舊版或新版的 Wtscheduler 設定頁 → 點擊「<strong>匯出完整備份 (.tar.gz)</strong>」（採用 SQLite WAL 安全備份，會一併打包 <code>wtscheduler.db</code> 與 <code>wa-auth/</code>）。</li>
+        <li>若舊版尚未有網頁匯出按鈕，可在舊主機執行：
+          <pre>node scripts/backup-data.mjs /opt/wtscheduler/data ./wtscheduler-backup && tar -czf wtscheduler-backup.tar.gz -C ./wtscheduler-backup .</pre>
+        </li>
+        <li><strong>先停止舊主機的 Wtscheduler 服務</strong>（避免新舊兩端同時連上 WhatsApp 造成互踢登出）。</li>
+        <li>在新容器的設定頁點擊「<strong>匯入備份還原 (.tar.gz)</strong>」並上傳備份檔，系統會自動驗證防路徑穿越、安全切換資料庫、清空舊登入狀態並自動重啟；重啟後改用備份檔內的帳號密碼登入即可免重掃 QR Code 無縫接軌。</li>
+      </ol>
+    </div>
+
+    <h2 class="section-title">⚠️ 風險與隱私揭露</h2>
+    <div class="callout callout-warn">
+      <strong>關於 WhatsApp 連線協議（Baileys）</strong>
+      Wtscheduler 使用開源的 Baileys 函式庫模擬 WhatsApp Web 連線，屬於非官方協議整合。雖然預設僅監聽你自己的私人聊天室、不群發訊息，但仍存在 WhatsApp 協議更新導致暫時斷線或官方風控之風險；若發生登出，請於設定頁重新掃描 QR Code。
+    </div>
+    <div class="callout callout-info">
+      <strong>隱私、密碼重設與安全設計</strong>
+      你的訊息正文絕不會寫入 PaaS 主機日誌；設定頁所有 API Key 與 iCloud 密碼均採遮罩顯示；未設定 <code>OWNER_PASSWORD</code>（至少 8 碼）或 <code>SETUP_CODE</code> 時會自動鎖定公開註冊防搶註；若忘記密碼，可在 PaaS 環境變數設定 <code>RESET_OWNER_PASSWORD</code>（至少 8 碼）重啟即可安全重設並登出所有舊裝置；圖片截圖觸發的刪除／修改動作會先暫緩並列出目標，待你回覆「確認」後才由程式直接執行，防止 Prompt Injection。
+    </div>
+
+    <footer>
+      Wtscheduler · 個人自架優先 · 此靜態引導頁不收集任何 Cookie 或使用者資料
+    </footer>
+  </div>
+</body>
+</html>

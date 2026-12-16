@@ -1,0 +1,1142 @@
+import 'dotenv/config';
+import Database from 'better-sqlite3';
+import cors from 'cors';
+import express, { type Response } from 'express';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { processAssistantMessage, resolveCanonicalBaseUrl } from './ai.js';
+import {
+  clearSessionCookie,
+  requireAuth,
+  setSessionCookie,
+  type AuthedRequest,
+} from './auth.js';
+import {
+  authenticateUser,
+  backupDatabase,
+  changeUserPassword,
+  closeDatabase,
+  countUsers,
+  createEvent,
+  createSession,
+  createTodo,
+  createUser,
+  deleteEvent,
+  deleteSession,
+  deleteTodo,
+  ensureOwnerFromEnv,
+  findUserIdByShortcutToken,
+  getDataDir,
+  getEventById,
+  getMaskedSettings,
+  getSettings,
+  getUserById,
+  isMaskedSecret,
+  listEvents,
+  listRecentMessages,
+  listTodos,
+  logMessage,
+  rotateShortcutToken,
+  setRawSettingValue,
+  updateEvent,
+  updateSettings,
+  updateTodo,
+} from './db.js';
+
+const execFileAsync = promisify(execFile);
+import {
+  deleteEventFromICloud,
+  listICloudCalendars,
+  pushEventToICloud,
+  syncUserGoogleIcs,
+  syncUserICloud,
+} from './icloud.js';
+import { sendDigestNow, startReminderScheduler, stopReminderScheduler } from './scheduler.js';
+import type { AppSettings, ChatMessageLog, WhatsAppStatus } from './types.js';
+import { whatsappPool } from './whatsapp.js';
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Process] Unhandled Rejection:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[Process] Uncaught Exception:', err);
+});
+
+const app = express();
+const PORT = Number(process.env.PORT) || 3001;
+const SINGLE_OWNER_MODE = process.env.SINGLE_OWNER_MODE !== 'false';
+
+let APP_VERSION = '1.0.0';
+try {
+  const pkgPath = path.resolve(process.cwd(), 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  if (typeof pkg.version === 'string') APP_VERSION = pkg.version;
+} catch {
+  // ignore
+}
+
+// --- Simple in-memory IP Rate Limiter for Auth endpoints ---
+const authRateMap = new Map<string, { count: number; resetAt: number }>();
+const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_RATE_MAX = 15;
+
+function authRateLimit(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+): void {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const entry = authRateMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    authRateMap.set(ip, { count: 1, resetAt: now + AUTH_RATE_WINDOW_MS });
+    next();
+    return;
+  }
+  entry.count += 1;
+  if (entry.count > AUTH_RATE_MAX) {
+    const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      error: `嘗試次數過多，請於 ${Math.ceil(retryAfterSec / 60)} 分鐘後再試`,
+    });
+    return;
+  }
+  next();
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of authRateMap.entries()) {
+    if (now > entry.resetAt) authRateMap.delete(ip);
+  }
+}, 5 * 60 * 1000).unref();
+
+app.set('trust proxy', 1);
+app.use(cors({ origin: true, credentials: true }));
+app.use(express.json({ limit: '15mb' }));
+
+// --- Per-user Server-Sent Events (SSE) ---
+const sseClientsByUser = new Map<string, Set<Response>>();
+
+function broadcastSse(userId: string, event: string, data: unknown): void {
+  const clients = sseClientsByUser.get(userId);
+  if (!clients || clients.size === 0) return;
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of clients) {
+    try {
+      res.write(payload);
+    } catch {
+      clients.delete(res);
+    }
+  }
+}
+
+whatsappPool.on('status', (userId: string, status: WhatsAppStatus) => {
+  broadcastSse(userId, 'whatsapp_status', status);
+});
+
+whatsappPool.on('message', (userId: string, msg: ChatMessageLog) => {
+  broadcastSse(userId, 'new_message', msg);
+});
+
+whatsappPool.on('events_updated', (userId: string) => {
+  broadcastSse(userId, 'events_updated', { ts: Date.now() });
+});
+
+// --- Health (public) ---
+app.get('/api/health', (_req, res) => {
+  res.json({
+    ok: true,
+    mode: SINGLE_OWNER_MODE ? 'single-owner' : 'multi-user',
+    version: APP_VERSION,
+  });
+});
+
+// --- Self-host Installer Assets (public, zero user data) ---
+function serveInstallScript(filename: string) {
+  return (req: express.Request, res: express.Response) => {
+    const scriptPath = path.resolve(process.cwd(), 'scripts', filename);
+    if (!fs.existsSync(scriptPath)) {
+      res.status(404).send(`# ${filename} not found\n`);
+      return;
+    }
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const host = req.headers['x-forwarded-host'] || req.get('host') || 'wtscheduler.aicoding0625.com';
+    const origin = `${proto}://${host}`;
+    const content = fs
+      .readFileSync(scriptPath, 'utf8')
+      .replace(/https:\/\/wtscheduler\.aicoding0625\.com/g, origin);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.send(content);
+  };
+}
+
+app.get('/install/gcp-deploy.sh', serveInstallScript('gcp-deploy.sh'));
+app.get('/install/oci-deploy.sh', serveInstallScript('oci-deploy.sh'));
+app.get('/install/vm-setup.sh', serveInstallScript('vm-setup.sh'));
+
+app.get('/install/wtscheduler-bundle.tar.gz', (_req, res) => {
+  // Only serve an explicitly built legacy-compatible hotfix bundle (never the breaking v2 bundle)
+  const hotfixPath = path.resolve(process.cwd(), 'dist', 'install', 'gcp-hotfix-bundle.tar.gz');
+  if (!fs.existsSync(hotfixPath)) {
+    res.status(404).json({
+      error: 'Legacy bundle download is paused. Please use the Docker / Zeabur / Railway deployment template.',
+    });
+    return;
+  }
+  res.setHeader('Content-Type', 'application/gzip');
+  res.setHeader('Content-Disposition', 'attachment; filename="wtscheduler-bundle.tar.gz"');
+  res.sendFile(hotfixPath);
+});
+
+// --- Auth Endpoints ---
+app.get('/api/auth/config', (_req, res) => {
+  const userCount = countUsers();
+  const hasSetupCode = Boolean(process.env.SETUP_CODE?.trim());
+  const setupRequired = SINGLE_OWNER_MODE && userCount === 0 && !hasSetupCode;
+  const registrationOpen = !SINGLE_OWNER_MODE || (userCount === 0 && hasSetupCode);
+  const requiresSetupCode = registrationOpen && hasSetupCode;
+  res.json({
+    singleOwnerMode: SINGLE_OWNER_MODE,
+    registrationOpen,
+    requiresSetupCode,
+    setupRequired,
+    version: APP_VERSION,
+  });
+});
+
+app.post('/api/auth/register', authRateLimit, (req, res) => {
+  try {
+    const userCount = countUsers();
+    if (SINGLE_OWNER_MODE && userCount > 0) {
+      res.status(403).json({
+        error: '此實例已完成擁有者初始化，公開註冊已永久關閉。如需重設密碼請透過伺服器環境變數 RESET_OWNER_PASSWORD 操作。',
+      });
+      return;
+    }
+
+    const expectedSetupCode = process.env.SETUP_CODE?.trim();
+    if (SINGLE_OWNER_MODE && userCount === 0 && !expectedSetupCode) {
+      res.status(403).json({
+        error:
+          '安全保護：單一擁有者模式尚未完成初始化。請先於部署平台環境變數設定 OWNER_PASSWORD（至少 8 碼）或 SETUP_CODE 後再重啟容器。',
+      });
+      return;
+    }
+
+    if (expectedSetupCode) {
+      const provided = typeof req.body?.setupCode === 'string' ? req.body.setupCode.trim() : '';
+      if (provided !== expectedSetupCode) {
+        res.status(403).json({ error: 'Setup Code 錯誤或未填寫' });
+        return;
+      }
+    }
+
+    const { username, password, displayName } = req.body ?? {};
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ error: '請輸入帳號與密碼' });
+      return;
+    }
+    const user = createUser(username, password, typeof displayName === 'string' ? displayName : '');
+    const session = createSession(user.id);
+    setSessionCookie(req, res, session.token);
+    res.status(201).json({ user });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : '註冊失敗' });
+  }
+});
+
+app.post('/api/auth/change-password', requireAuth, authRateLimit, (req: AuthedRequest, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      res.status(400).json({ error: '請輸入目前密碼與新密碼' });
+      return;
+    }
+    changeUserPassword(req.user!.id, currentPassword, newPassword);
+    // Issue a fresh session for this browser while all other sessions have been invalidated
+    const nextSession = createSession(req.user!.id);
+    setSessionCookie(req, res, nextSession.token);
+    res.json({ ok: true, message: '密碼已更新，其他裝置的舊登入已全部登出' });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : '修改密碼失敗' });
+  }
+});
+
+app.post('/api/auth/login', authRateLimit, (req, res) => {
+  const { username, password } = req.body ?? {};
+  if (typeof username !== 'string' || typeof password !== 'string') {
+    res.status(400).json({ error: '請輸入帳號與密碼' });
+    return;
+  }
+  const user = authenticateUser(username, password);
+  if (!user) {
+    res.status(401).json({ error: '帳號或密碼錯誤' });
+    return;
+  }
+  const session = createSession(user.id);
+  setSessionCookie(req, res, session.token);
+  res.json({ user });
+});
+
+app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
+  if (req.sessionToken) {
+    deleteSession(req.sessionToken);
+  }
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
+});
+
+app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
+  res.json({ user: req.user });
+});
+
+// --- SSE Stream (authenticated per user) ---
+app.get('/api/stream', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  let set = sseClientsByUser.get(userId);
+  if (!set) {
+    set = new Set();
+    sseClientsByUser.set(userId, set);
+  }
+  set.add(res);
+
+  const waStatus = whatsappPool.getSession(userId).getStatus();
+  res.write(`event: whatsapp_status\ndata: ${JSON.stringify(waStatus)}\n\n`);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(heartbeat);
+      set?.delete(res);
+    }
+  }, 25_000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    set?.delete(res);
+    if (set && set.size === 0) {
+      sseClientsByUser.delete(userId);
+    }
+  });
+});
+
+// --- Events CRUD (per user) ---
+app.get('/api/events', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const start = typeof req.query.start === 'string' ? req.query.start : undefined;
+  const end = typeof req.query.end === 'string' ? req.query.end : undefined;
+  res.json({ events: listEvents(userId, start, end) });
+});
+
+app.post('/api/events', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  try {
+    const { title, description, location, startTime, endTime, allDay, color, reminderMinutes } =
+      req.body ?? {};
+    if (!title || typeof title !== 'string' || !startTime) {
+      res.status(400).json({ error: 'title 和 startTime 為必填欄位' });
+      return;
+    }
+    const event = createEvent(userId, {
+      title,
+      description,
+      location,
+      startTime,
+      endTime,
+      allDay: Boolean(allDay),
+      color,
+      reminderMinutes: reminderMinutes === undefined ? null : reminderMinutes,
+      source: 'web',
+    });
+    broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    pushEventToICloud(userId, event).catch(() => {});
+    res.status(201).json({ event });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : '無法建立行程' });
+  }
+});
+
+app.put('/api/events/:id', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  try {
+    const updated = updateEvent(userId, String(req.params.id), req.body ?? {});
+    if (!updated) {
+      res.status(404).json({ error: '找不到該行程' });
+      return;
+    }
+    broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    pushEventToICloud(userId, updated).catch(() => {});
+    res.json({ event: updated });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : '無法更新行程' });
+  }
+});
+
+app.delete('/api/events/:id', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const id = String(req.params.id);
+  const existing = getEventById(userId, id);
+  const ok = deleteEvent(userId, id);
+  if (!ok) {
+    res.status(404).json({ error: '找不到該行程' });
+    return;
+  }
+  broadcastSse(userId, 'events_updated', { ts: Date.now() });
+  if (existing) {
+    deleteEventFromICloud(userId, existing).catch(() => {});
+  }
+  res.json({ ok: true });
+});
+
+// --- Todos CRUD (per user) ---
+app.get('/api/todos', requireAuth, (req: AuthedRequest, res) => {
+  const includeCompleted = req.query.includeCompleted !== 'false';
+  res.json({ todos: listTodos(req.user!.id, includeCompleted) });
+});
+
+app.post('/api/todos', requireAuth, (req: AuthedRequest, res) => {
+  const { title, notes, priority } = req.body ?? {};
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    res.status(400).json({ error: '待辦事項標題為必填' });
+    return;
+  }
+  const todo = createTodo(req.user!.id, {
+    title,
+    notes: typeof notes === 'string' ? notes : '',
+    priority: priority === 'high' || priority === 'low' ? priority : 'normal',
+    source: 'web',
+  });
+  broadcastSse(req.user!.id, 'events_updated', { ts: Date.now() });
+  res.status(201).json({ todo });
+});
+
+app.put('/api/todos/:id', requireAuth, (req: AuthedRequest, res) => {
+  const updated = updateTodo(req.user!.id, String(req.params.id), req.body ?? {});
+  if (!updated) {
+    res.status(404).json({ error: '找不到該待辦事項' });
+    return;
+  }
+  broadcastSse(req.user!.id, 'events_updated', { ts: Date.now() });
+  res.json({ todo: updated });
+});
+
+app.delete('/api/todos/:id', requireAuth, (req: AuthedRequest, res) => {
+  const ok = deleteTodo(req.user!.id, String(req.params.id));
+  if (!ok) {
+    res.status(404).json({ error: '找不到該待辦事項' });
+    return;
+  }
+  broadcastSse(req.user!.id, 'events_updated', { ts: Date.now() });
+  res.json({ ok: true });
+});
+
+// --- Settings (per user, secrets always masked in responses) ---
+app.get('/api/settings', requireAuth, (req: AuthedRequest, res) => {
+  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const host = req.headers['x-forwarded-host'] || req.get('host');
+  if (host) {
+    setRawSettingValue(req.user!.id, 'publicBaseUrl', `${proto}://${host}`);
+  }
+  res.json({ settings: getMaskedSettings(req.user!.id) });
+});
+
+app.put('/api/settings', requireAuth, (req: AuthedRequest, res) => {
+  const body = (req.body ?? {}) as Partial<AppSettings>;
+  updateSettings(req.user!.id, body);
+  res.json({ settings: getMaskedSettings(req.user!.id) });
+});
+
+app.post('/api/settings/rotate-shortcut-token', requireAuth, (req: AuthedRequest, res) => {
+  const token = rotateShortcutToken(req.user!.id);
+  res.json({ shortcutToken: token });
+});
+
+app.post('/api/board/send-link', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const origin = resolveCanonicalBaseUrl(userId);
+  const boardUrl = `${origin}/board`;
+  const session = whatsappPool.getSession(userId);
+  const sent = await session.sendToSelf(
+    `📌 你的專屬行事曆＆待辦看板（需登入 Session，長按此訊息可「釘選置頂」）：\n${boardUrl}`
+  );
+  if (!sent) {
+    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線，無法傳送連結' });
+    return;
+  }
+  res.json({ ok: true, boardUrl });
+});
+
+// --- Dedicated Session-Authenticated Board API (Calendar + Todos only) ---
+app.get('/api/board/data', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const user = getUserById(userId);
+  const settings = getSettings(userId);
+  const waStatus = whatsappPool.getSession(userId).getStatus();
+  res.json({
+    displayName: user?.displayName || '我的',
+    events: listEvents(userId),
+    todos: listTodos(userId, true),
+    canSync: Boolean(
+      (settings.icloudEnabled && settings.icloudCalendarUrl) || settings.googleIcsUrl?.trim()
+    ),
+    whatsappState: waStatus.state,
+    whatsappError: waStatus.lastError,
+  });
+});
+
+app.post('/api/board/todos', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const { title, priority } = req.body ?? {};
+  if (!title || typeof title !== 'string' || !title.trim()) {
+    res.status(400).json({ error: '請輸入待辦事項' });
+    return;
+  }
+  const todo = createTodo(userId, {
+    title,
+    priority: priority === 'high' || priority === 'low' ? priority : 'normal',
+    source: 'web',
+  });
+  broadcastSse(userId, 'events_updated', { ts: Date.now() });
+  res.status(201).json({ todo });
+});
+
+app.put('/api/board/todos/:id', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const updated = updateTodo(userId, String(req.params.id), req.body ?? {});
+  if (!updated) {
+    res.status(404).json({ error: '找不到該待辦事項' });
+    return;
+  }
+  broadcastSse(userId, 'events_updated', { ts: Date.now() });
+  res.json({ todo: updated });
+});
+
+app.delete('/api/board/todos/:id', requireAuth, (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const ok = deleteTodo(userId, String(req.params.id));
+  if (!ok) {
+    res.status(404).json({ error: '找不到該待辦事項' });
+    return;
+  }
+  broadcastSse(userId, 'events_updated', { ts: Date.now() });
+  res.json({ ok: true });
+});
+
+app.post('/api/board/sync', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const settings = getSettings(userId);
+  try {
+    if (settings.icloudEnabled && settings.icloudCalendarUrl) {
+      await syncUserICloud(userId);
+    }
+    if (settings.googleIcsUrl?.trim()) {
+      await syncUserGoogleIcs(userId);
+    }
+    broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : '同步失敗' });
+  }
+});
+
+app.get('/api/system/info', requireAuth, (_req: AuthedRequest, res) => {
+  res.json({
+    version: APP_VERSION,
+    mode: SINGLE_OWNER_MODE ? 'single-owner' : 'multi-user',
+    dataDir: process.env.WTSCHEDULER_DATA_DIR || 'data',
+  });
+});
+
+// --- WAL-Safe Backup Export & Restore (Owner-only) ---
+app.get('/api/backup/export', requireAuth, async (_req: AuthedRequest, res) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-export-'));
+  try {
+    const stageDir = path.join(tmpDir, 'payload');
+    fs.mkdirSync(stageDir, { recursive: true });
+    await backupDatabase(path.join(stageDir, 'wtscheduler.db'));
+
+    const waAuthSrc = path.join(getDataDir(), 'wa-auth');
+    if (fs.existsSync(waAuthSrc)) {
+      fs.cpSync(waAuthSrc, path.join(stageDir, 'wa-auth'), { recursive: true });
+    }
+
+    const archivePath = path.join(tmpDir, 'backup.tar.gz');
+    await execFileAsync('tar', ['-czf', archivePath, '-C', stageDir, '.']);
+
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/gzip');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="wtscheduler-backup-${stamp}.tar.gz"`
+    );
+    const stream = fs.createReadStream(archivePath);
+    stream.on('close', () => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+    stream.on('error', () => {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    });
+    stream.pipe(res);
+  } catch (err) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    res.status(500).json({ error: err instanceof Error ? err.message : '匯出備份失敗' });
+  }
+});
+
+const MAX_BACKUP_BYTES = 50 * 1024 * 1024; // 50 MB
+
+app.post(
+  '/api/backup/import',
+  requireAuth,
+  express.raw({ type: ['application/gzip', 'application/octet-stream'], limit: MAX_BACKUP_BYTES }),
+  async (req: AuthedRequest, res) => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-import-'));
+    const rollbackDir = path.join(tmpDir, 'rollback');
+    const stageDir = path.join(tmpDir, 'stage');
+    const dataDir = getDataDir();
+
+    try {
+      const buf = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!buf || buf.length === 0) {
+        res.status(400).json({ error: '請上傳有效的 .tar.gz 備份檔案' });
+        return;
+      }
+      if (buf.length > MAX_BACKUP_BYTES) {
+        res.status(413).json({ error: '備份檔案超過 50MB 上限' });
+        return;
+      }
+
+      const archivePath = path.join(tmpDir, 'upload.tar.gz');
+      fs.writeFileSync(archivePath, buf);
+
+      // Anti-Zip-Slip: inspect all archive entries before extracting
+      const { stdout: listOut } = await execFileAsync('tar', ['-tzf', archivePath]);
+      const entries = listOut
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (entries.length === 0) {
+        res.status(400).json({ error: '備份檔案為空' });
+        return;
+      }
+
+      for (const entry of entries) {
+        const cleaned = entry.replace(/^\.\//, '');
+        if (
+          cleaned.startsWith('/') ||
+          cleaned.includes('..') ||
+          path.isAbsolute(cleaned)
+        ) {
+          res.status(400).json({ error: `備份檔包含不安全路徑：${entry}` });
+          return;
+        }
+        if (
+          cleaned !== '' &&
+          cleaned !== '.' &&
+          cleaned !== 'wtscheduler.db' &&
+          cleaned !== 'wa-auth' &&
+          !cleaned.startsWith('wa-auth/')
+        ) {
+          res.status(400).json({ error: `備份檔包含不允許的檔案：${entry}` });
+          return;
+        }
+      }
+
+      fs.mkdirSync(stageDir, { recursive: true });
+      await execFileAsync('tar', ['-xzf', archivePath, '-C', stageDir, '--no-same-owner']);
+
+      const stagedDbPath = path.join(stageDir, 'wtscheduler.db');
+      if (!fs.existsSync(stagedDbPath)) {
+        res.status(400).json({ error: '備份檔內缺少 wtscheduler.db' });
+        return;
+      }
+
+      // Verify staged SQLite DB integrity and clear all old sessions
+      const testDb = new Database(stagedDbPath);
+      try {
+        const tables = testDb
+          .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='users'`)
+          .all();
+        if (tables.length === 0) {
+          throw new Error('wtscheduler.db 結構不符（缺少 users 表）');
+        }
+        testDb.prepare(`DELETE FROM sessions`).run();
+      } finally {
+        testDb.close();
+      }
+
+      // Take rollback snapshot of existing data before touching live files
+      fs.mkdirSync(rollbackDir, { recursive: true });
+      const liveDbPath = path.join(dataDir, 'wtscheduler.db');
+      const liveWaAuth = path.join(dataDir, 'wa-auth');
+      if (fs.existsSync(liveDbPath)) {
+        await backupDatabase(path.join(rollbackDir, 'wtscheduler.db'));
+      }
+      if (fs.existsSync(liveWaAuth)) {
+        fs.cpSync(liveWaAuth, path.join(rollbackDir, 'wa-auth'), { recursive: true });
+      }
+
+      // Gracefully stop scheduler, Baileys, and SQLite before swapping files
+      stopReminderScheduler();
+      await Promise.race([
+        whatsappPool.disconnectAll(),
+        new Promise((resolve) => setTimeout(resolve, 4000)),
+      ]);
+      closeDatabase();
+
+      try {
+        for (const suffix of ['', '-wal', '-shm']) {
+          const f = `${liveDbPath}${suffix}`;
+          if (fs.existsSync(f)) fs.rmSync(f, { force: true });
+        }
+        fs.copyFileSync(stagedDbPath, liveDbPath);
+
+        if (fs.existsSync(liveWaAuth)) {
+          fs.rmSync(liveWaAuth, { recursive: true, force: true });
+        }
+        const stagedWaAuth = path.join(stageDir, 'wa-auth');
+        if (fs.existsSync(stagedWaAuth)) {
+          fs.cpSync(stagedWaAuth, liveWaAuth, { recursive: true });
+        }
+      } catch (swapErr) {
+        // Attempt rollback
+        try {
+          const rbDb = path.join(rollbackDir, 'wtscheduler.db');
+          if (fs.existsSync(rbDb)) fs.copyFileSync(rbDb, liveDbPath);
+          const rbWa = path.join(rollbackDir, 'wa-auth');
+          if (fs.existsSync(rbWa)) {
+            fs.rmSync(liveWaAuth, { recursive: true, force: true });
+            fs.cpSync(rbWa, liveWaAuth, { recursive: true });
+          }
+        } catch {
+          // ignore secondary rollback errors
+        }
+        throw swapErr;
+      }
+
+      clearSessionCookie(req, res);
+      res.json({
+        ok: true,
+        message: '備份還原成功！系統正在自動重新啟動，請於 5 秒後使用匯入資料庫的帳號密碼重新登入。',
+      });
+
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      // Exit with non-zero code so Docker/Railway/Zeabur restart policy always brings the fresh DB back up
+      setTimeout(() => process.exit(1), 400);
+    } catch (err) {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      res.status(400).json({ error: err instanceof Error ? err.message : '匯入備份失敗' });
+    }
+  }
+);
+
+// --- iPhone Shortcuts Direct Ingest Endpoint (Header-only token auth) ---
+app.post('/api/shortcut', async (req, res) => {
+  const headerToken =
+    typeof req.headers['x-shortcut-token'] === 'string' ? req.headers['x-shortcut-token'] : '';
+  const authHeader =
+    typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')
+      ? req.headers.authorization.slice(7).trim()
+      : '';
+  const allowQuery = process.env.ALLOW_QUERY_SHORTCUT_TOKEN === 'true';
+  const queryToken = typeof req.query.token === 'string' ? req.query.token : '';
+
+  if (!headerToken && !authHeader && queryToken && !allowQuery) {
+    res.status(401).json({
+      ok: false,
+      reply:
+        '❌ 為保護安全，已停用網址 ?token= 驗證。請在 iPhone 捷徑改用標頭 X-Shortcut-Token，並於設定頁輪換新的 Token。',
+    });
+    return;
+  }
+
+  const token = (headerToken || authHeader || (allowQuery ? queryToken : '')).trim();
+
+  const userId = findUserIdByShortcutToken(token);
+  if (!userId) {
+    res.status(401).json({
+      ok: false,
+      reply: '❌ Token 無效，請確認 iPhone 捷徑標頭 X-Shortcut-Token 是否正確',
+    });
+    return;
+  }
+
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  let rawBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
+  let imageMimeType =
+    typeof req.body?.imageMimeType === 'string' && req.body.imageMimeType.trim()
+      ? req.body.imageMimeType.trim()
+      : 'image/jpeg';
+
+  // Handle data URLs and strip line breaks added by iOS Shortcuts Base64 Encode
+  const dataUrlMatch = rawBase64.match(/^data:([^;]+);base64,([\s\S]+)$/);
+  if (dataUrlMatch) {
+    imageMimeType = dataUrlMatch[1];
+    rawBase64 = dataUrlMatch[2];
+  }
+  const cleanBase64 = rawBase64.replace(/\s+/g, '');
+
+  if (!text && !cleanBase64) {
+    res.status(400).json({ ok: false, reply: '⚠️ 未收到圖片或文字，請確認捷徑已傳入 imageBase64 或 text' });
+    return;
+  }
+
+  const imageInput = cleanBase64 ? { base64: cleanBase64, mimeType: imageMimeType } : undefined;
+  const logDisplayText = imageInput
+    ? text
+      ? `📱 [iPhone捷徑截圖] ${text}`
+      : '📱 [iPhone捷徑截圖]'
+    : `📱 [iPhone捷徑] ${text}`;
+
+  const inLog = logMessage(userId, {
+    channel: 'simulator',
+    senderJid: 'iphone-shortcut',
+    direction: 'in',
+    text: logDisplayText,
+  });
+  broadcastSse(userId, 'new_message', inLog);
+
+  const result = await processAssistantMessage(userId, text, 'simulator', imageInput);
+
+  const outLog = logMessage(userId, {
+    channel: 'simulator',
+    senderJid: 'iphone-shortcut',
+    direction: 'out',
+    text: result.reply,
+  });
+  broadcastSse(userId, 'new_message', outLog);
+
+  if (result.mutated) {
+    broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    const session = whatsappPool.getSession(userId);
+    if (session.getStatus().state === 'connected') {
+      session.sendToSelf(`📱 [iPhone 截圖排程]\n${result.reply}`).catch(() => {});
+    }
+  }
+
+  res.json({
+    ok: true,
+    reply: result.reply,
+    mutated: result.mutated,
+    actions: result.actions,
+  });
+});
+
+app.post('/api/settings/test-ai', requireAuth, async (req: AuthedRequest, res) => {
+  const saved = getSettings(req.user!.id);
+  const body = (req.body ?? {}) as Partial<AppSettings>;
+  const provider = body.aiProvider ?? saved.aiProvider;
+  const started = Date.now();
+
+  try {
+    if (provider === 'openai') {
+      const rawKey = typeof body.openaiApiKey === 'string' ? body.openaiApiKey.trim() : '';
+      const apiKey = rawKey && !isMaskedSecret(rawKey) ? rawKey : saved.openaiApiKey.trim();
+      const baseUrl = (body.openaiBaseUrl ?? saved.openaiBaseUrl ?? 'https://openrouter.ai/api/v1')
+        .replace(/\/+$/, '');
+      const model = (
+        body.openaiModel ??
+        saved.openaiModel ??
+        'qwen/qwen3-vl-235b-a22b-instruct'
+      ).trim();
+      if (!apiKey) {
+        res.status(400).json({ ok: false, error: '請先輸入 API Key' });
+        return;
+      }
+      const resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 12,
+          messages: [{ role: 'user', content: 'Reply with OK' }],
+        }),
+      });
+      if (!resp.ok) {
+        const text = await resp.text();
+        res.status(400).json({ ok: false, error: `API 錯誤 (${resp.status})：${text.slice(0, 180)}` });
+        return;
+      }
+      res.json({ ok: true, provider: 'openai', model, latencyMs: Date.now() - started });
+      return;
+    }
+
+    const rawGeminiKey = typeof body.geminiApiKey === 'string' ? body.geminiApiKey.trim() : '';
+    const apiKey =
+      rawGeminiKey && !isMaskedSecret(rawGeminiKey) ? rawGeminiKey : saved.geminiApiKey.trim();
+    const model = (body.geminiModel ?? saved.geminiModel ?? 'gemini-2.5-flash').trim();
+    if (!apiKey) {
+      res.status(400).json({ ok: false, error: '請先輸入 Gemini API Key' });
+      return;
+    }
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }],
+        generationConfig: { maxOutputTokens: 12 },
+      }),
+    });
+    if (!resp.ok) {
+      const text = await resp.text();
+      res.status(400).json({ ok: false, error: `Gemini 錯誤 (${resp.status})：${text.slice(0, 180)}` });
+      return;
+    }
+    res.json({ ok: true, provider: 'gemini', model, latencyMs: Date.now() - started });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : '連線測試失敗',
+    });
+  }
+});
+
+// --- Apple iCloud CalDAV Sync ---
+app.post('/api/icloud/calendars', requireAuth, async (req: AuthedRequest, res) => {
+  const saved = getSettings(req.user!.id);
+  const appleId =
+    typeof req.body?.icloudAppleId === 'string' && req.body.icloudAppleId.trim()
+      ? req.body.icloudAppleId.trim()
+      : saved.icloudAppleId;
+  const rawPassword =
+    typeof req.body?.icloudAppPassword === 'string' ? req.body.icloudAppPassword.trim() : '';
+  const appPassword =
+    rawPassword && !isMaskedSecret(rawPassword) ? rawPassword : saved.icloudAppPassword;
+
+  if (!appleId || !appPassword) {
+    res.status(400).json({ error: '請先輸入 Apple ID 與 App 專用密碼' });
+    return;
+  }
+
+  try {
+    const calendars = await listICloudCalendars(appleId, appPassword);
+    res.json({ ok: true, calendars });
+  } catch (err) {
+    res.status(400).json({
+      error: `無法連線至 Apple iCloud，請確認 Apple ID 與 App 專用密碼是否正確（${err instanceof Error ? err.message : String(err)}）`,
+    });
+  }
+});
+
+app.post('/api/icloud/sync', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  try {
+    const summary = await syncUserICloud(userId);
+    if (summary.pulled + summary.updated + summary.deleted > 0) {
+      broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    }
+    res.json({ ok: true, summary });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'iCloud 同步失敗',
+    });
+  }
+});
+
+app.post('/api/google/sync', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const overrideUrl =
+    typeof req.body?.googleIcsUrl === 'string' ? req.body.googleIcsUrl : undefined;
+  try {
+    const summary = await syncUserGoogleIcs(userId, overrideUrl);
+    if (summary.pulled + summary.updated + summary.deleted > 0) {
+      broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    }
+    res.json({ ok: true, summary });
+  } catch (err) {
+    res.status(400).json({
+      error: err instanceof Error ? err.message : 'Google 日曆同步失敗',
+    });
+  }
+});
+
+// --- WhatsApp Control (per user) ---
+app.get('/api/whatsapp/status', requireAuth, (req: AuthedRequest, res) => {
+  const session = whatsappPool.getSession(req.user!.id);
+  res.json({ status: session.getStatus() });
+});
+
+app.get('/api/whatsapp/groups', requireAuth, async (req: AuthedRequest, res) => {
+  try {
+    const session = whatsappPool.getSession(req.user!.id);
+    const groups = await session.listGroups();
+    res.json({ groups });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : '無法讀取群組清單' });
+  }
+});
+
+app.post('/api/whatsapp/connect', requireAuth, (req: AuthedRequest, res) => {
+  const session = whatsappPool.getSession(req.user!.id);
+  session.connect().catch((err) => {
+    console.error(`[API] WhatsApp connect error (${req.user!.id}):`, err);
+  });
+  res.json({ status: session.getStatus() });
+});
+
+app.post('/api/whatsapp/disconnect', requireAuth, async (req: AuthedRequest, res) => {
+  const session = whatsappPool.getSession(req.user!.id);
+  await session.disconnect();
+  res.json({ status: session.getStatus() });
+});
+
+app.post('/api/whatsapp/logout', requireAuth, async (req: AuthedRequest, res) => {
+  const session = whatsappPool.getSession(req.user!.id);
+  await session.logout();
+  res.json({ status: session.getStatus() });
+});
+
+app.post('/api/whatsapp/test', requireAuth, async (req: AuthedRequest, res) => {
+  const session = whatsappPool.getSession(req.user!.id);
+  const ok = await session.sendToSelf(
+    '👋 Wtscheduler 測試訊息：你的 WhatsApp 個人行事曆已連線成功！直接在此聊天室打字就能安排或查詢行程。'
+  );
+  if (!ok) {
+    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線，無法發送測試訊息' });
+    return;
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/digest/test', requireAuth, async (req: AuthedRequest, res) => {
+  const rawMode = req.body?.mode;
+  const mode =
+    rawMode === 'next_week' ? 'next_week' : rawMode === 'tomorrow' ? 'tomorrow' : 'today';
+  const ok = await sendDigestNow(req.user!.id, mode);
+  if (!ok) {
+    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線，無法發送摘要' });
+    return;
+  }
+  res.json({ ok: true, mode });
+});
+
+// --- Message Logs & Simulator Chat (per user) ---
+app.get('/api/messages', requireAuth, (req: AuthedRequest, res) => {
+  const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 60));
+  res.json({ messages: listRecentMessages(req.user!.id, limit) });
+});
+
+app.post('/api/chat', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  const imageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
+  const imageMimeType =
+    typeof req.body?.imageMimeType === 'string' ? req.body.imageMimeType : 'image/jpeg';
+
+  if (!text && !imageBase64) {
+    res.status(400).json({ error: '請輸入訊息或上傳圖片' });
+    return;
+  }
+
+  const imageInput = imageBase64
+    ? { base64: imageBase64, mimeType: imageMimeType }
+    : undefined;
+
+  const logDisplayText = imageInput
+    ? text
+      ? `🖼️ [圖片] ${text}`
+      : '🖼️ [圖片]'
+    : text;
+
+  const inLog = logMessage(userId, {
+    channel: 'simulator',
+    senderJid: 'web-simulator',
+    direction: 'in',
+    text: logDisplayText,
+  });
+  broadcastSse(userId, 'new_message', inLog);
+
+  const result = await processAssistantMessage(userId, text, 'simulator', imageInput);
+
+  const outLog = logMessage(userId, {
+    channel: 'simulator',
+    senderJid: 'web-simulator',
+    direction: 'out',
+    text: result.reply,
+  });
+  broadcastSse(userId, 'new_message', outLog);
+
+  if (result.mutated) {
+    broadcastSse(userId, 'events_updated', { ts: Date.now() });
+    // Also mirror schedule changes to the user's WhatsApp self-chat if connected
+    const session = whatsappPool.getSession(userId);
+    if (session.getStatus().state === 'connected') {
+      session.sendToSelf(`📱 [網頁同步]\n${result.reply}`).catch((err) => {
+        console.error(`[API] Failed to mirror reply to WhatsApp (${userId}):`, err);
+      });
+    }
+  }
+
+  res.json({
+    reply: result.reply,
+    mutated: result.mutated,
+    actions: result.actions,
+  });
+});
+
+// --- Serve built frontend in production ---
+const clientDistDir = path.resolve(process.cwd(), 'dist', 'client');
+if (fs.existsSync(clientDistDir)) {
+  app.use(express.static(clientDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(clientDistDir, 'index.html'));
+  });
+}
+
+ensureOwnerFromEnv();
+
+const server = app.listen(PORT, () => {
+  console.log(
+    `\n🚀 Wtscheduler v${APP_VERSION} (${SINGLE_OWNER_MODE ? 'Single-Owner' : 'Multi-User'}) 後端已啟動：http://localhost:${PORT}`
+  );
+  startReminderScheduler();
+  whatsappPool.autoConnectSavedSessions();
+});
+
+let shuttingDown = false;
+async function gracefulShutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[Process] 收到 ${signal}，正在優雅關閉 WhatsApp 與資料庫...`);
+  stopReminderScheduler();
+  try {
+    await Promise.race([
+      whatsappPool.disconnectAll(),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
+  } catch {
+    // ignore
+  }
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+    setTimeout(resolve, 2000).unref();
+  });
+  closeDatabase();
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => {
+  gracefulShutdown('SIGTERM').catch(() => process.exit(1));
+});
+
+process.on('SIGINT', () => {
+  gracefulShutdown('SIGINT').catch(() => process.exit(1));
+});

@@ -1,0 +1,65 @@
+# Zeabur One-Click Deployment Template for Wtscheduler
+# Docs: https://zeabur.com/docs/template/template-format
+# Note: Attaching a persistent volume (/app/data) automatically enforces
+# Recreate deployment strategy (stops old container before starting new)
+# and single replica, preventing WhatsApp Baileys session kick-loops.
+apiVersion: zeabur.com/v1
+kind: Template
+metadata:
+  name: Wtscheduler
+spec:
+  description: 個人專屬 WhatsApp AI 行事曆與待辦助理（自架單一擁有者版，免終端機、自動 HTTPS）
+  icon: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/calendar-check.svg
+  tags:
+    - WhatsApp
+    - Calendar
+    - AI
+    - Self-Hosted
+  readme: |
+    # Wtscheduler 個人專屬 WhatsApp AI 行事曆助理
+
+    - **零終端機部署**：填寫下方擁有者密碼即可一鍵部署，自動配發 HTTPS 網址。
+    - **100% 資料自持**：SQLite 資料庫與 WhatsApp 登入憑證全部保存在您自己的 `/app/data` 持久卷。
+    - **日常操作全在 WhatsApp**：部署完成後登入設定頁填入 OpenRouter API Key 並掃描 WhatsApp QR Code，之後所有新增／查詢／提醒都在 WhatsApp 完成。
+  variables:
+    - key: OWNER_USERNAME
+      type: STRING
+      name: 擁有者登入帳號
+      description: 首次登入 Wtscheduler 設定頁用的帳號名稱（預設 owner）
+      default: owner
+    - key: OWNER_PASSWORD
+      type: STRING
+      name: 擁有者登入密碼（至少 8 碼）
+      description: 首次啟動自動建立唯一擁有者並永久關閉公開註冊。重部署時不會覆蓋已存在的帳號。
+    - key: TIMEZONE
+      type: STRING
+      name: 時區
+      description: 行程與每日摘要推播時區（例如 Asia/Taipei、Asia/Hong_Kong）
+      default: Asia/Taipei
+  services:
+    - name: wtscheduler
+      icon: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/calendar-check.svg
+      template: PREBUILT_V2
+      spec:
+        source:
+          image: ghcr.io/aicoding0625/wtscheduler:latest
+        ports:
+          - id: web
+            port: 3001
+            type: HTTP
+        volumes:
+          - id: data
+            dir: /app/data
+        env:
+          PORT:
+            default: "3001"
+          WTSCHEDULER_DATA_DIR:
+            default: /app/data
+          SINGLE_OWNER_MODE:
+            default: "true"
+          OWNER_USERNAME:
+            default: ${OWNER_USERNAME}
+          OWNER_PASSWORD:
+            default: ${OWNER_PASSWORD}
+          TIMEZONE:
+            default: ${TIMEZONE}
