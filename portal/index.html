@@ -62,8 +62,8 @@
 
         <div class="tab-panel active" id="panel-gcp" role="tabpanel">
           <ol>
-            <li>用電腦開啟瀏覽器前往 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（免在本機安裝任何軟體）。</li>
-            <li>貼上以下指令並按 Enter，依畫面提示設定一組 <strong>8 碼以上</strong>的登入密碼：
+            <li>首次使用請先到 <a href="https://cloud.google.com/free" target="_blank" rel="noreferrer">Google Cloud 免費方案</a> 點「免費開始使用」完成開通（需綁信用卡驗證身份，使用免費機額度內不扣費）。</li>
+            <li>用電腦開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>，貼上以下指令並按 Enter，依畫面提示設定一組 <strong>8 碼以上</strong>的登入密碼：
               <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
             </li>
             <li>等待約 2～3 分鐘，點擊畫面顯示的 <code>https://...sslip.io</code> 網址即可登入。日後升級新版重跑 <code>bash gcp-docker-deploy.sh</code> 即可，資料會完整保留。</li>

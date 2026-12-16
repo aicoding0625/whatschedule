@@ -20,9 +20,18 @@ main() {
   local PROJECT_ID
   PROJECT_ID="$(gcloud config get-value project 2>/dev/null || true)"
   if [ -z "${PROJECT_ID}" ] || [ "${PROJECT_ID}" = "(unset)" ]; then
-    PROJECT_ID="$(gcloud projects list --format='value(projectId)' --limit=1 2>/dev/null || true)"
+    # Prefer an existing project that already has an active billing account linked
+    local BILLING_ACC
+    BILLING_ACC="$(gcloud billing accounts list --filter='open=true' --format='value(name)' --limit=1 2>/dev/null || true)"
+    if [ -n "${BILLING_ACC}" ]; then
+      PROJECT_ID="$(gcloud billing projects list --billing-account="${BILLING_ACC}" --filter='billingEnabled=true' --format='value(projectId)' --limit=1 2>/dev/null || true)"
+    fi
     if [ -z "${PROJECT_ID}" ]; then
-      echo "❌ 目前 Google Cloud 帳號下沒有任何專案，請先前往 https://console.cloud.google.com 建立一個專案並啟用帳單後再重跑。"
+      PROJECT_ID="$(gcloud projects list --format='value(projectId)' --limit=1 2>/dev/null || true)"
+    fi
+    if [ -z "${PROJECT_ID}" ]; then
+      echo "❌ 目前 Google Cloud 帳號下沒有任何專案。"
+      echo "👉 請先開啟 https://cloud.google.com/free 點「免費開始使用」完成開通，再重跑本腳本。"
       exit 1
     fi
     echo "ℹ️  自動選擇 Google Cloud 專案：${PROJECT_ID}"
@@ -33,7 +42,9 @@ main() {
 
   echo "⚙️  確認 Compute Engine API 已啟用..."
   if ! gcloud services enable compute.googleapis.com --quiet >/dev/null 2>&1; then
-    echo "❌ 無法啟用 Compute Engine API。請確認專案 ${PROJECT_ID} 已在 Google Cloud Console 連結結帳帳號後再重跑。"
+    echo "❌ 無法啟用 Compute Engine API（專案 ${PROJECT_ID} 尚未連結結帳帳號）。"
+    echo "👉 請直接點此網址完成開通後，再重跑 bash gcp-docker-deploy.sh："
+    echo "   https://console.cloud.google.com/billing/linkedaccount?project=${PROJECT_ID}"
     exit 1
   fi
 
