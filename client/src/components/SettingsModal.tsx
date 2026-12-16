@@ -11,15 +11,26 @@ import {
 } from '../push';
 import type { AppSettings, ICloudCalendarInfo } from '../types';
 
+export type SettingsSection = 'ai' | 'whatsapp' | 'calendar' | 'notify' | 'account';
+
 interface Props {
   settings: AppSettings;
+  section: SettingsSection;
   onClose: () => void;
   onSave: (next: Partial<AppSettings>) => Promise<void>;
 }
 
+const SECTION_TITLES: Record<SettingsSection, string> = {
+  ai: 'AI 助理設定',
+  whatsapp: 'WhatsApp 監聽與群組設定',
+  calendar: '行事曆同步設定',
+  notify: '每日提醒與手機通知設定',
+  account: '帳號安全、備份與捷徑',
+};
+
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
-export function SettingsModal({ settings, onClose, onSave }: Props) {
+export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   const isLegacyNonOpenRouter =
     settings.aiProvider === 'gemini' ||
     (Boolean(settings.openaiBaseUrl?.trim()) &&
@@ -383,7 +394,7 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <span>系統與 AI 設定（BYOK）</span>
+          <span>{SECTION_TITLES[section]}</span>
           <button className="btn btn-sm" onClick={onClose}>
             <X size={16} />
           </button>
@@ -391,6 +402,8 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
+            {section === 'ai' && (
+              <>
             <div className="field">
               <label>
                 <Sparkles size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
@@ -508,10 +521,11 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 </span>
               )}
             </div>
+              </>
+            )}
 
-            <details className="settings-section">
-              <summary>⏱️ 時區、預設提醒與 WhatsApp 群組監聽（選填）</summary>
-              <div className="settings-section-body">
+            {section === 'whatsapp' && (
+              <>
             <div className="field-row">
               <div className="field">
                 <label>時區</label>
@@ -656,13 +670,11 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 </div>
               )}
             </div>
+              </>
+            )}
 
-              </div>
-            </details>
-
-            <details className="settings-section">
-              <summary>☁️ 行事曆同步：Apple iCloud（雙向）與 Google .ics（單向）</summary>
-              <div className="settings-section-body">
+            {section === 'calendar' && (
+              <>
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -855,13 +867,11 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 )}
               </div>
             </div>
+              </>
+            )}
 
-              </div>
-            </details>
-
-            <details className="settings-section">
-              <summary>🔔 每日定時摘要與手機鎖屏通知</summary>
-              <div className="settings-section-body">
+            {section === 'notify' && (
+              <>
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -1020,85 +1030,11 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 )}
               </div>
             </div>
+              </>
+            )}
 
-              </div>
-            </details>
-
-            <details className="settings-section">
-              <summary>📱 iPhone 捷徑截圖加行程（進階選配）與看板置頂</summary>
-              <div className="settings-section-body">
-            <div className="field">
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Smartphone size={15} color="#7c3aed" />
-                iPhone 捷徑截圖加行程（安全標頭驗證）
-              </label>
-              <div className="byok-guide" style={{ background: '#f5f3ff', borderColor: '#ddd6fe' }}>
-                <div style={{ fontSize: 12.5, color: '#4c1d95' }}>
-                  為避免金鑰留存於伺服器日誌，已改為 <strong>Header 驗證</strong>（停用 <code>?token=</code>）：
-                  <br />
-                  1. <strong>Base64 編碼</strong>（輸入：捷徑輸入）
-                  <br />
-                  2. <strong>取得 URL 的內容</strong>：URL 貼下方端點 → <code>POST</code> → 標頭新增{' '}
-                  <code>X-Shortcut-Token</code> = 下方 Token → JSON 鍵 <code>imageBase64</code> = 上一步編碼
-                  <br />
-                  3. <strong>取得辭典的值</strong>（鍵 <code>reply</code>）→ <strong>顯示通知</strong>
-                </div>
-              </div>
-              <div className="code-box">
-                <code>{shortcutEndpoint}</code>
-                <button type="button" className="btn btn-sm" onClick={handleCopyShortcutEndpoint}>
-                  {copiedShortcutUrl ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedShortcutUrl ? '已複製' : '複製端點'}
-                </button>
-              </div>
-              <div className="code-box" style={{ marginTop: 4 }}>
-                <code>X-Shortcut-Token: {form.shortcutToken || '(儲存後產生)'}</code>
-                <button type="button" className="btn btn-sm" onClick={handleCopyShortcutToken}>
-                  {copiedShortcutToken ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedShortcutToken ? '已複製' : '複製 Token'}
-                </button>
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-wa btn-sm"
-                  disabled={sendingBoardLink}
-                  onClick={handleSendBoardLink}
-                >
-                  📌 {sendingBoardLink ? '傳送中...' : '傳送「行程＆待辦專屬看板」到 WhatsApp（方便置頂）'}
-                </button>
-                <a
-                  href={boardUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-sm"
-                  style={{ textDecoration: 'none' }}
-                >
-                  <ExternalLink size={13} /> 預覽看板
-                </a>
-                <button type="button" className="btn btn-sm" onClick={handleRotateShortcutToken}>
-                  <RefreshCw size={13} /> 輪換 Token
-                </button>
-              </div>
-              {boardLinkMsg && (
-                <div
-                  style={{
-                    fontSize: 12.5,
-                    color: boardLinkMsg.ok ? '#15803d' : '#b91c1c',
-                    marginTop: 4,
-                  }}
-                >
-                  {boardLinkMsg.message}
-                </div>
-              )}
-            </div>
-
-              </div>
-            </details>
-
-            <details className="settings-section">
-              <summary>🔐 修改擁有者登入密碼</summary>
-              <div className="settings-section-body">
+            {section === 'account' && (
+              <>
             <div className="field">
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Lock size={15} color="#0f766e" />
@@ -1137,19 +1073,13 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               </div>
             </div>
 
-              </div>
-            </details>
-
-            <details className="settings-section">
-              <summary>💾 資料備份與還原（WAL 安全 SQLite ＋ WhatsApp 憑證）</summary>
-              <div className="settings-section-body">
-            <div className="field">
+            <div className="field" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Download size={15} color="#2563eb" />
-                資料備份與還原（WAL 安全 SQLite ＋ WhatsApp 憑證）
+                資料備份與還原
               </label>
               <div style={{ fontSize: 12.5, color: '#475569', marginBottom: 4 }}>
-                可完整匯出行程、設定與 WhatsApp 登入憑證以便搬遷主機。匯入還原後會清空全部舊登入狀態並自動重啟，<strong>請改用備份檔內的帳密登入</strong>（搬遷前請先停止舊主機避免 WhatsApp 互踢）。
+                可完整匯出行程、設定與 WhatsApp 登入憑證。匯入還原後會清除舊登入狀態並自動重啟，請改用備份檔內的帳密登入。
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <a
@@ -1186,32 +1116,52 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               )}
             </div>
 
+            <div className="field" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Smartphone size={15} color="#7c3aed" />
+                iPhone 捷徑截圖加行程（選配）
+              </label>
+              <div className="code-box">
+                <code>{shortcutEndpoint}</code>
+                <button type="button" className="btn btn-sm" onClick={handleCopyShortcutEndpoint}>
+                  {copiedShortcutUrl ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedShortcutUrl ? '已複製' : '複製端點'}
+                </button>
               </div>
-            </details>
-
-            <div
-              style={{
-                fontSize: 12,
-                color: '#64748b',
-                background: '#f8fafc',
-                border: '1px solid var(--border)',
-                borderRadius: 10,
-                padding: '10px 12px',
-              }}
-            >
-              🔒 HTTPS 憑證與版本更新由您的雲端平台（Zeabur / Railway / Docker）原生管理，本容器不執行外部腳本，所有資料保存在持久卷中。
+              <div className="code-box" style={{ marginTop: 4 }}>
+                <code>X-Shortcut-Token: {form.shortcutToken || '(儲存後產生)'}</code>
+                <button type="button" className="btn btn-sm" onClick={handleCopyShortcutToken}>
+                  {copiedShortcutToken ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedShortcutToken ? '已複製' : '複製 Token'}
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-sm" onClick={handleRotateShortcutToken}>
+                  <RefreshCw size={13} /> 輪換 Token
+                </button>
+              </div>
             </div>
+              </>
+            )}
           </div>
 
           <div className="modal-footer">
             <span className="field-hint">僅儲存在此帳號的專屬設定中</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn" onClick={onClose} disabled={saving}>
-                取消
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? '儲存中...' : '儲存設定'}
-              </button>
+              {section === 'account' ? (
+                <button type="button" className="btn btn-primary" onClick={onClose}>
+                  完成
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="btn" onClick={onClose} disabled={saving}>
+                    取消
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={saving}>
+                    {saving ? '儲存中...' : '儲存設定'}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </form>

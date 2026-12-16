@@ -3,7 +3,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Cloud,
-  ExternalLink,
+  Lock,
   LogOut,
   RefreshCw,
   Settings,
@@ -15,7 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { AuthScreen } from './components/AuthScreen';
 import { BoardView } from './components/BoardView';
-import { SettingsModal } from './components/SettingsModal';
+import { SettingsModal, type SettingsSection } from './components/SettingsModal';
 import { WhatsAppPanel } from './components/WhatsAppPanel';
 import type { AppSettings, User, WhatsAppStatus } from './types';
 
@@ -35,7 +35,7 @@ export function App() {
   const [user, setUser] = useState<User | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [waStatus, setWaStatus] = useState<WhatsAppStatus>(INITIAL_WA_STATUS);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [sendingBoard, setSendingBoard] = useState(false);
@@ -174,44 +174,13 @@ export function App() {
         </div>
 
         <div className="topbar-actions">
-          <button
-            className={`status-pill ${waStatus.state}`}
-            onClick={() => {
-              if (waStatus.state === 'disconnected') {
-                api.connectWhatsApp().then(setWaStatus).catch(console.error);
-              }
-            }}
-            title="WhatsApp 狀態"
-          >
-            <span className="status-dot" />
-            {waStatus.state === 'connected'
-              ? 'WhatsApp 已連線'
-              : waStatus.state === 'qr'
-                ? '等待掃描 QR'
-                : waStatus.state === 'connecting'
-                  ? '連線中...'
-                  : 'WhatsApp 未連線'}
-          </button>
-
           <a
             href="/board"
             className="btn btn-primary btn-sm"
             style={{ textDecoration: 'none' }}
           >
-            <ExternalLink size={14} /> 行事曆＆待辦看板
+            <CalendarDays size={14} /> 行事曆/待辦
           </a>
-
-          <button
-            className="btn btn-sm"
-            onClick={() => setSettingsOpen(true)}
-            style={!aiConfigured ? { borderColor: '#f59e0b', background: '#fffbeb' } : undefined}
-          >
-            <Settings size={15} /> 完整設定 {!aiConfigured && '(!)'}
-          </button>
-
-          <button className="btn btn-sm" onClick={handleLogout} title="登出帳號">
-            <LogOut size={15} /> 登出
-          </button>
         </div>
       </header>
 
@@ -234,23 +203,9 @@ export function App() {
             padding: '12px 16px',
             fontSize: 13.5,
             color: '#166534',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
-            flexWrap: 'wrap',
           }}
         >
-          <span>
-            💬 <strong>日常 100% 在 WhatsApp 操作</strong>：完成下方設定後，直接對 WhatsApp 傳文字或截圖即可加行程、看待辦；本頁僅作為設定控制台。
-          </span>
-          <a
-            href="/board"
-            className="btn btn-sm"
-            style={{ textDecoration: 'none', background: '#fff', color: '#166534' }}
-          >
-            開啟手機唯讀看板 →
-          </a>
+          💬 <strong>日常 100% 在 WhatsApp 操作</strong>：完成下方設定後，直接對 WhatsApp 傳文字或截圖即可加行程、看待辦；本頁僅作為設定控制台。
         </div>
 
         <div
@@ -262,7 +217,11 @@ export function App() {
           }}
         >
           {/* Card 1: WhatsApp Connection */}
-          <WhatsAppPanel status={waStatus} onStatusChange={setWaStatus} />
+          <WhatsAppPanel
+            status={waStatus}
+            onStatusChange={setWaStatus}
+            onOpenSettings={() => setSettingsSection('whatsapp')}
+          />
 
           {/* Card 2: AI Provider */}
           <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -292,9 +251,9 @@ export function App() {
                 金鑰：<code>{settings?.aiProvider === 'gemini' ? settings.geminiApiKey || '未填寫' : settings?.openaiApiKey || '未填寫'}</code>
               </div>
             </div>
-            <div>
-              <button className="btn btn-primary btn-sm" onClick={() => setSettingsOpen(true)}>
-                <Settings size={14} /> 設定／測試 AI 金鑰
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button className="btn btn-sm" onClick={() => setSettingsSection('ai')}>
+                <Settings size={14} /> 設定
               </button>
             </div>
           </div>
@@ -323,8 +282,8 @@ export function App() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button className="btn btn-sm" onClick={() => setSettingsOpen(true)}>
-                設定同步
+              <button className="btn btn-sm" onClick={() => setSettingsSection('calendar')}>
+                <Settings size={14} /> 設定
               </button>
               {hasCalendarSync && (
                 <button className="btn btn-sm" disabled={syncing} onClick={handleSyncCalendars}>
@@ -336,11 +295,11 @@ export function App() {
             {syncMsg && <div style={{ fontSize: 12.5, color: '#334155' }}>{syncMsg}</div>}
           </div>
 
-          {/* Card 4: Daily Digest, Board Pin, Shortcut & Backup */}
+          {/* Card 4: Daily Digest & Phone Push */}
           <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
               <Bell size={17} color="#f59e0b" />
-              每日提醒、看板與備份
+              每日提醒與手機通知
             </div>
             <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
               <div>
@@ -351,27 +310,51 @@ export function App() {
               </div>
               <div>• 時區：<code>{settings?.timezone || 'Asia/Taipei'}</code></div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button className="btn btn-sm" onClick={() => setSettingsSection('notify')}>
+                <Settings size={14} /> 設定
+              </button>
               <button
                 className="btn btn-wa btn-sm"
                 disabled={sendingBoard}
                 onClick={handleSendBoardLink}
               >
-                📌 {sendingBoard ? '傳送中...' : '傳送 /board 連結到 WhatsApp'}
-              </button>
-              <button className="btn btn-sm" onClick={() => setSettingsOpen(true)}>
-                捷徑 Token / 改密碼 / 備份
+                📌 {sendingBoard ? '傳送中...' : '傳送看板連結到 WhatsApp'}
               </button>
             </div>
             {boardMsg && <div style={{ fontSize: 12.5, color: '#334155' }}>{boardMsg}</div>}
           </div>
+
+          {/* Card 5: Account Security, Backup & Shortcut */}
+          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
+              <Lock size={17} color="#0f766e" />
+              帳號安全與備份
+            </div>
+            <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
+              <div>• 登入帳號：<code>@{user.username}</code></div>
+              <div>• 可在此修改密碼、匯出／還原資料備份與管理捷徑 Token</div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button className="btn btn-sm" onClick={() => setSettingsSection('account')}>
+                <Settings size={14} /> 設定
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+          <button className="btn btn-sm" onClick={handleLogout} title="登出帳號">
+            <LogOut size={15} /> 登出
+          </button>
         </div>
       </main>
 
-      {settingsOpen && settings && (
+      {settingsSection && settings && (
         <SettingsModal
           settings={settings}
-          onClose={() => setSettingsOpen(false)}
+          section={settingsSection}
+          onClose={() => setSettingsSection(null)}
           onSave={handleSaveSettings}
         />
       )}

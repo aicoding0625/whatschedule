@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, LogOut, Plug, PlugZap, QrCode, Send, Smartphone } from 'lucide-react';
+import { Check, Copy, KeyRound, LogOut, Plug, PlugZap, QrCode, Send, Settings, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { WhatsAppStatus } from '../types';
@@ -6,9 +6,10 @@ import type { WhatsAppStatus } from '../types';
 interface Props {
   status: WhatsAppStatus;
   onStatusChange: (status: WhatsAppStatus) => void;
+  onOpenSettings?: () => void;
 }
 
-export function WhatsAppPanel({ status, onStatusChange }: Props) {
+export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props) {
   const [mode, setMode] = useState<'pairing' | 'qr'>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'pairing' : 'qr'
   );
@@ -264,6 +265,11 @@ export function WhatsAppPanel({ status, onStatusChange }: Props) {
         )}
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {onOpenSettings && (
+            <button type="button" className="btn btn-sm" onClick={onOpenSettings}>
+              <Settings size={14} /> 設定
+            </button>
+          )}
           {status.state === 'disconnected' ? (
             mode === 'qr' && (
               <button
