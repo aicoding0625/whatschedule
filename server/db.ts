@@ -258,14 +258,74 @@ export function countUsers(): number {
   return row?.cnt ?? 0;
 }
 
+function formatIsoInTimezone(date: Date, tz: string, hour: number, minute: number): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+  // Compute timezone offset for that date (e.g. +08:00)
+  const tzParts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    timeZoneName: 'shortOffset',
+  }).formatToParts(date);
+  const rawOffset = tzParts.find((p) => p.type === 'timeZoneName')?.value ?? 'GMT+8';
+  const match = rawOffset.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
+  let offsetStr = '+08:00';
+  if (match) {
+    offsetStr = `${match[1]}${match[2].padStart(2, '0')}:${(match[3] || '00').padStart(2, '0')}`;
+  } else if (rawOffset === 'GMT' || rawOffset === 'UTC') {
+    offsetStr = '+00:00';
+  }
+  const hh = String(hour).padStart(2, '0');
+  const mm = String(minute).padStart(2, '0');
+  return `${y}-${m}-${d}T${hh}:${mm}:00${offsetStr}`;
+}
+
+export function seedRailwayTrialReminderIfNeeded(userId: string): void {
+  if (!process.env.RAILWAY_ENVIRONMENT && !process.env.RAILWAY_PROJECT_ID) return;
+  const already = db
+    .prepare<unknown[], { value: string }>(
+      `SELECT value FROM app_meta WHERE key = 'railway_trial_reminder_seeded'`
+    )
+    .get();
+  if (already) return;
+
+  const tz = (process.env.TIMEZONE || 'Asia/Taipei').trim() || 'Asia/Taipei';
+  const targetDate = new Date(Date.now() + 29 * 24 * 60 * 60 * 1000);
+  try {
+    createEvent(userId, {
+      title: '提醒：切換 Railway 為 Free 方案並重新部署',
+      description:
+        'Railway 30 天免費試用即將到期。請登入 railway.com 確認切換至 Free 方案並對 WhatSchedule 服務按 Redeploy，即可繼續使用（資料與 WhatsApp 連線會完整保留）。',
+      startTime: formatIsoInTimezone(targetDate, tz, 10, 0),
+      endTime: formatIsoInTimezone(targetDate, tz, 10, 30),
+      color: '#f59e0b',
+      reminderMinutes: 60,
+      source: 'web',
+    });
+    db.prepare(
+      `INSERT OR REPLACE INTO app_meta (key, value) VALUES ('railway_trial_reminder_seeded', '1')`
+    ).run();
+    console.log('[Railway] 已自動建立第 29 天「切換 Railway 為 Free 方案」預設提醒行程');
+  } catch (err) {
+    console.error('[Railway] 無法建立預設提醒行程：', err);
+  }
+}
+
 export function ensureOwnerFromEnv(): void {
   const ownerPassword = (process.env.OWNER_PASSWORD || '').trim();
   if (ownerPassword && countUsers() === 0) {
     const ownerUsername = (process.env.OWNER_USERNAME || 'owner').trim().toLowerCase();
     const ownerDisplay = (process.env.OWNER_DISPLAY_NAME || ownerUsername).trim();
     try {
-      createUser(ownerUsername, ownerPassword, ownerDisplay);
+      const created = createUser(ownerUsername, ownerPassword, ownerDisplay);
       console.log(`[Auth] 已透過 OWNER_PASSWORD 建立唯一擁有者帳號：${ownerUsername}`);
+      seedRailwayTrialReminderIfNeeded(created.id);
     } catch (err) {
       console.error('[Auth] 無法透過 OWNER_PASSWORD 建立擁有者：', err);
     }

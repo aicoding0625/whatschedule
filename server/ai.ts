@@ -851,8 +851,26 @@ export async function processAssistantMessage(
       ? [aiOutput.action]
       : [];
 
+  const seenCreates = new Set<string>();
+  const existingEventKeys = new Set(
+    events.map((e) => `event:${e.title.trim().toLowerCase()}|${new Date(e.startTime).getTime()}`)
+  );
   for (const raw of rawActions) {
     const actionType = (raw.type || raw.action || '').toLowerCase();
+
+    // Deduplicate identical create actions emitted twice in the same AI reply or already existing at the exact same time
+    if (actionType === 'create_event' || actionType === 'create') {
+      const normTitle = (raw.title || '').trim().toLowerCase();
+      const rawStart = (raw.startTime || raw.start_time || '').trim();
+      const startMs = Date.parse(rawStart);
+      const exactKey = Number.isFinite(startMs) ? `event:${normTitle}|${startMs}` : `event:${normTitle}|${rawStart}`;
+      if (seenCreates.has(exactKey) || existingEventKeys.has(exactKey)) continue;
+      seenCreates.add(exactKey);
+    } else if (actionType === 'create_todo') {
+      const key = `todo:${(raw.title || '').trim().toLowerCase()}|${(raw.dueDate || raw.due_date || '').trim()}`;
+      if (seenCreates.has(key)) continue;
+      seenCreates.add(key);
+    }
 
     // P0 Anti-Prompt-Injection: hold destructive actions whenever an active/cached image is present
     if (Boolean(activeImage) && DESTRUCTIVE_ACTION_TYPES.has(actionType)) {
