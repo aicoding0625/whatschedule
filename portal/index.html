@@ -31,8 +31,8 @@
         <p>你的行事曆、待辦與 AI 金鑰全部保存在你自己的主機裡，本網站不收集任何帳號或資料。</p>
       </div>
       <div class="card">
-        <h3>✨ 多種架設方式任選</h3>
-        <p>支援全網頁雲端平台（Zeabur／Railway）、自有電腦與 NAS（Docker 一鍵免費），或進階雲端主機。</p>
+        <h3>✨ 三種架設方式任選</h3>
+        <p>支援全網頁一鍵部署（Railway）、Google Cloud 主機，或裝在自家電腦與 NAS（Docker）。</p>
       </div>
     </section>
 
@@ -46,35 +46,56 @@
         </div>
 
         <div class="tab-bar" role="tablist" aria-label="安裝方式">
-          <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="paas">
-            <span class="tab-title">Zeabur / Railway <span class="tab-badge tab-badge-paid">免終端機</span></span>
-            <span class="tab-sub">只有手機或不想碰指令，全網頁點選部署</span>
-          </button>
-          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docker">
-            <span class="tab-title">自有主機 Docker <span class="tab-badge">免費 · 最穩</span></span>
-            <span class="tab-sub">家用電腦、NAS、樹莓派或平價 VPS</span>
+          <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="railway">
+            <span class="tab-title">Railway <span class="tab-badge">免終端機 · 推薦</span></span>
+            <span class="tab-sub">免綁卡試用，全網頁點選約 2 分鐘完成</span>
           </button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="gcp">
             <span class="tab-title">Google Cloud <span class="tab-badge">進階選項</span></span>
             <span class="tab-sub">已有 GCP 帳號且熟悉基本指令排障</span>
           </button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docker">
+            <span class="tab-title">自家主機 Docker <span class="tab-badge">免費 · 最穩</span></span>
+            <span class="tab-sub">家用電腦、NAS、樹莓派或平價 VPS</span>
+          </button>
         </div>
 
-        <div class="tab-panel active" id="panel-paas" role="tabpanel">
+        <div class="tab-panel active" id="panel-railway" role="tabpanel">
           <div class="callout callout-warn" style="margin-top:0;margin-bottom:14px;">
-            <strong>費用與進度說明：</strong>目前尚無已驗證「完全免費且免終端機」的 24/7 常駐雲端平台。<strong>Railway Free（測試中）</strong>正在進行 72 小時不休眠與持久化實測，未通過前暫不宣稱免費可用；<strong>Zeabur</strong> 實際費用請以該平台最新 Server 方案計費頁面為準。
+            <strong>方案說明：</strong>新帳號免綁信用卡即享 30 天試用額度（$5），到期後可切換至 Railway Free 方案繼續使用（系統會自動在行事曆建立第 29 天切換提醒；Free 方案 72 小時穩定度持續實測中，實際免費額度請以 Railway 最新頁面為準）。
           </div>
           <ol>
-            <li>在 <strong>Zeabur</strong>（全中文介面）或 <strong>Railway</strong> 選擇以 Docker 映像 <code>ghcr.io/aicoding0625/whatschedule:latest</code> 部署（或匯入 <a href="https://github.com/aicoding0625/whatschedule" target="_blank" rel="noreferrer">WhatSchedule GitHub 專案</a>）。</li>
-            <li>填入三個環境變數：
+            <li>前往 <a href="https://railway.com" target="_blank" rel="noreferrer">railway.com</a> 以 GitHub 帳號登入（無需綁信用卡），點 <strong>New Project → Deploy a Docker Image</strong>，貼上映像名稱：
+              <pre>ghcr.io/aicoding0625/whatschedule:latest</pre>
+            </li>
+            <li>點進服務的 <strong>Variables</strong>，加入三個環境變數：
               <ul>
                 <li><code>OWNER_USERNAME</code>：你的登入帳號（預設 <code>ws</code>）</li>
                 <li><code>OWNER_PASSWORD</code>：你的登入密碼（至少 8 碼）</li>
-                <li><code>TIMEZONE</code>：<code>Asia/Taipei</code> 或 <code>Asia/Hong_Kong</code></li>
+                <li><code>TIMEZONE</code>：<code>Asia/Hong_Kong</code> 或 <code>Asia/Taipei</code></li>
               </ul>
             </li>
-            <li>掛載持久儲存空間至 <code>/app/data</code>（單一副本）並按下部署，1～2 分鐘後即可獲得專屬 HTTPS 網址。建議定期使用內建「匯出備份」保存資料。</li>
+            <li>在畫布對服務按右鍵選 <strong>Attach Volume</strong>，Mount Path 填 <code>/app/data</code>；再到 <strong>Settings → Networking</strong> 按 <strong>Generate Domain</strong>（Port 選 <code>8080</code> 或自動偵測），按 <strong>Deploy</strong> 後約 1 分鐘即可開啟專屬 HTTPS 網址。</li>
           </ol>
+          <div class="callout callout-warn">
+            <strong>小提醒：</strong>建議定期使用設定頁的「匯出備份」保存資料。一鍵部署範本連結準備完成後將直接更新於此。
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-gcp" role="tabpanel">
+          <div class="callout callout-warn" style="margin-top:0;margin-bottom:14px;">
+            <strong>進階用戶須知：</strong>部分地區（例如香港）開通 Google Cloud 可能需預付帳單押金（如 HK$250），且外部 IPv4 與網路流量是否計費請以 Google Cloud 最新條款與實際帳單為準。若你不熟悉 Cloud Shell 或指令排障，建議優先使用 Railway。
+          </div>
+          <ol>
+            <li>確認你的 Google Cloud 帳號已完成開通並連結結帳帳號（<a href="https://cloud.google.com/free" target="_blank" rel="noreferrer">Google Cloud 免費方案說明</a>）。</li>
+            <li>用電腦開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>，貼上以下指令並按 Enter，依畫面提示設定一組 <strong>8 碼以上</strong>的登入密碼：
+              <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
+            </li>
+            <li>腳本會即時顯示 SSH 連線與初始化進度；完成後點擊畫面顯示的 <code>https://...sslip.io</code> 網址即可登入。日後升級新版重跑 <code>bash gcp-docker-deploy.sh</code> 即可保留資料。</li>
+          </ol>
+          <div class="callout callout-warn">
+            <strong>小提醒：</strong>若中途斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可續裝。若手動「停止再啟動」VM，網址 IP 可能會變更。另外本映像亦支援 <code>arm64</code>（如 Oracle Cloud Always Free），但 Oracle 具 7 天閒置回收風險，僅建議進階用戶搭配定期匯出備份使用。
+          </div>
         </div>
 
         <div class="tab-panel" id="panel-docker" role="tabpanel">
@@ -109,22 +130,6 @@ chmod 600 .env</pre>
               <p style="margin-top:8px;"><strong>隱私透明說明：</strong>本專案不提供官方中心化代管；在自架共用模式下，主機管理者在技術上可存取同台主機內所有成員的資料與 WhatsApp 登入憑證，僅建議用於高度信任的家人或好友圈。</p>
             </div>
           </details>
-        </div>
-
-        <div class="tab-panel" id="panel-gcp" role="tabpanel">
-          <div class="callout callout-warn" style="margin-top:0;margin-bottom:14px;">
-            <strong>進階用戶須知：</strong>部分地區（例如香港）開通 Google Cloud 可能需預付帳單押金（如 HK$250），且外部 IPv4 與網路流量是否計費請以 Google Cloud 最新條款與實際帳單為準。若你不熟悉 Cloud Shell 或指令排障，建議改用上方方案。
-          </div>
-          <ol>
-            <li>確認你的 Google Cloud 帳號已完成開通並連結結帳帳號（<a href="https://cloud.google.com/free" target="_blank" rel="noreferrer">Google Cloud 免費方案說明</a>）。</li>
-            <li>用電腦開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>，貼上以下指令並按 Enter，依畫面提示設定一組 <strong>8 碼以上</strong>的登入密碼：
-              <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
-            </li>
-            <li>腳本會即時顯示 SSH 連線與初始化進度；完成後點擊畫面顯示的 <code>https://...sslip.io</code> 網址即可登入。日後升級新版重跑 <code>bash gcp-docker-deploy.sh</code> 即可保留資料。</li>
-          </ol>
-          <div class="callout callout-warn">
-            <strong>小提醒：</strong>若中途斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可續裝。若手動「停止再啟動」VM，網址 IP 可能會變更。另外本映像亦支援 <code>arm64</code>（如 Oracle Cloud Always Free），但 Oracle 具 7 天閒置回收風險，僅建議進階用戶搭配定期匯出備份使用。
-          </div>
         </div>
       </article>
 
