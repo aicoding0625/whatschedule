@@ -109,6 +109,28 @@ function formatGroupedByDay(events: CalendarEvent[], tz: string): string {
     .join('\n\n');
 }
 
+function formatTodoDigestLine(
+  t: { title: string; priority: 'high' | 'normal' | 'low'; dueDate: string | null },
+  todayDateStr: string
+): string {
+  let dueSuffix = '';
+  if (t.dueDate) {
+    const dueDay = t.dueDate.slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dueDay)) {
+      if (dueDay < todayDateStr) {
+        dueSuffix = `（⚠️ 已逾期 ${t.dueDate}）`;
+      } else if (dueDay === todayDateStr) {
+        dueSuffix = `（⏰ 今天到期${t.dueDate.length > 10 ? ` ${t.dueDate.slice(11)}` : ''}）`;
+      } else {
+        dueSuffix = `（限期 ${t.dueDate}）`;
+      }
+    } else {
+      dueSuffix = `（限期 ${t.dueDate}）`;
+    }
+  }
+  return `${t.priority === 'high' ? '🔴' : '⬜'} ${t.title}${dueSuffix}`;
+}
+
 export function buildDigestMessage(
   userId: string,
   mode: 'today' | 'tomorrow' | 'next_week'
@@ -117,6 +139,7 @@ export function buildDigestMessage(
   const tz = settings.timezone || 'Asia/Taipei';
   const now = new Date();
   const local = getTzParts(now, tz);
+  const todayNoonMs = new Date(`${local.dateStr}T12:00:00${local.offset}`).getTime();
 
   if (mode === 'today') {
     const endOfTodayIso = new Date(`${local.dateStr}T23:59:59${local.offset}`).toISOString();
@@ -125,14 +148,27 @@ export function buildDigestMessage(
     const greeting =
       hourNum < 11 ? '☀️ 早安！' : hourNum < 17 ? '🌤️ 午間提醒！' : '🌇 傍晚提醒！';
 
-    if (events.length === 0) {
-      return `${greeting}今天（${local.month}/${local.day} ${local.weekday}）接下來沒有其他安排的行程。`;
+    let body =
+      events.length === 0
+        ? `${greeting}今天（${local.month}/${local.day} ${local.weekday}）接下來沒有其他安排的行程。`
+        : `${greeting}今天（${local.month}/${local.day} ${local.weekday}）接下來的行程（共 ${events.length} 項）：\n\n${events.map((e) => formatEventLine(e, tz)).join('\n')}`;
+
+    const fiveDaysLater = getTzParts(new Date(todayNoonMs + 5 * 24 * 60 * 60 * 1000), tz).dateStr;
+    const dueSoonTodos = listTodos(userId, false).filter((t) => {
+      if (!t.dueDate) return false;
+      const dueDay = t.dueDate.slice(0, 10);
+      return /^\d{4}-\d{2}-\d{2}$/.test(dueDay) && dueDay <= fiveDaysLater;
+    });
+    if (dueSoonTodos.length > 0) {
+      const todoText = dueSoonTodos
+        .slice(0, 15)
+        .map((t) => formatTodoDigestLine(t, local.dateStr))
+        .join('\n');
+      body += `\n\n📝 5 日內到期待辦（共 ${dueSoonTodos.length} 項）：\n${todoText}`;
     }
-    const lines = events.map((e) => formatEventLine(e, tz)).join('\n');
-    return `${greeting}今天（${local.month}/${local.day} ${local.weekday}）接下來的行程（共 ${events.length} 項）：\n\n${lines}`;
+    return body;
   }
 
-  const todayNoonMs = new Date(`${local.dateStr}T12:00:00${local.offset}`).getTime();
   const tomorrowDate = new Date(todayNoonMs + 24 * 60 * 60 * 1000);
   const tLocal = getTzParts(tomorrowDate, tz);
 
@@ -159,15 +195,7 @@ export function buildDigestMessage(
   if (openTodos.length > 0) {
     const todoText = openTodos
       .slice(0, 15)
-      .map((t) => {
-        let dueSuffix = '';
-        if (t.dueDate) {
-          const dueDay = t.dueDate.slice(0, 10);
-          const isOverdue = /^\d{4}-\d{2}-\d{2}$/.test(dueDay) && dueDay < local.dateStr;
-          dueSuffix = isOverdue ? `（⚠️ 已逾期 ${t.dueDate}）` : `（限期 ${t.dueDate}）`;
-        }
-        return `${t.priority === 'high' ? '🔴' : '⬜'} ${t.title}${dueSuffix}`;
-      })
+      .map((t) => formatTodoDigestLine(t, local.dateStr))
       .join('\n');
     body += `\n\n📝 未完成待辦事項（共 ${openTodos.length} 項）：\n${todoText}`;
   }
