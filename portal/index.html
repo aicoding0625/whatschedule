@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wtscheduler — 個人專屬 WhatsApp AI 行事曆助理（零終端機自架指南）</title>
-  <meta name="description" content="完全自架、零資料留存、免終端機一鍵部署的個人 WhatsApp AI 行事曆與待辦助理。" />
+  <title>Wtscheduler — 個人專屬 WhatsApp AI 行事曆助理（自架部署指南）</title>
+  <meta name="description" content="完全自架、零資料留存的個人 WhatsApp AI 行事曆與待辦助理，支援免費 Google Cloud 與免終端機 PaaS 一鍵部署。" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -20,11 +20,11 @@
     <header class="hero">
       <h1>你的個人 WhatsApp AI 行事曆助理</h1>
       <p>
-        不用開終端機、不用懂 Linux、不把你的私密行程與 API Key 交給第三方。<br />
-        10 分鐘內一鍵開好屬於自己的雲端容器，之後所有排程、截圖加行程、每日提醒全部在 WhatsApp 完成。
+        把私密行程、待辦與 API Key 完全留在自己手上，不交給任何第三方。<br />
+        10 分鐘架好專屬雲端助理（首推免費 Google Cloud，亦提供全介面 PaaS 方案），設定好之後，所有排程、截圖加行程與每日提醒全在 WhatsApp 完成。
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="#deploy">🚀 開始 10 分鐘免終端機部署</a>
+        <a class="btn btn-primary" href="#deploy">🚀 開始 10 分鐘快速部署</a>
         <a class="btn btn-secondary" href="#shortcut">📱 iPhone 截圖捷徑設定</a>
         <a class="btn btn-secondary" href="#migration">🔄 舊主機安全搬遷</a>
       </div>
@@ -34,19 +34,19 @@
       <div class="card">
         <h3>🔒 本站零儲存</h3>
         <p>
-          此公開引導站完全是純靜態網頁（Cloudflare Pages），沒有任何資料庫與後端伺服器，絕不接觸你的帳號、API Key 或對話內容。
+          此公開引導站為 100% 純靜態網頁（Cloudflare Pages），沒有後端與資料庫，絕不經手或留存你的帳號、API Key 與任何對話紀錄。
         </p>
       </div>
       <div class="card">
-        <h3>🚀 免費 GCP 或免終端機 PaaS</h3>
+        <h3>☁️ 免費 GCP 或全介面 PaaS</h3>
         <p>
-          推薦使用 Google Cloud 免費機（免費，只需貼一行指令，遇問題可找 AI 幫忙）；也提供 Zeabur／Railway PaaS（收月費，UI 齊全、設置簡單），兩種皆自動配發 HTTPS。
+          首推 Google Cloud 免費機（零月費，只需在瀏覽器貼一行指令，遇問題隨時找 AI 幫忙）；若偏好完全不碰終端機，亦支援介面齊全的 Zeabur／Railway 月費方案。
         </p>
       </div>
       <div class="card">
         <h3>💬 日常全在 WhatsApp</h3>
         <p>
-          自架本體僅提供極簡設定頁與唯讀 <code>/board</code> 看板。設定完成後，加行程、查待辦、傳截圖全部直接對 WhatsApp 說。
+          自架本體僅保留極簡設定控制台與手機唯讀 <code>/board</code> 看板。設定完成後，加行程、查待辦、傳截圖全部直接對 WhatsApp 說。
         </p>
       </div>
     </section>
@@ -69,48 +69,48 @@
       <article class="step">
         <div class="step-header">
           <div class="step-num">2</div>
-          <h3>選擇部署方式：Google Cloud 免費機（推薦）或 PaaS（收月費）</h3>
+          <h3>選擇部署方式：免費 Google Cloud（推薦）或 PaaS 月費平台</h3>
         </div>
         <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-          為避免 WhatsApp 連線被休眠斷線，<strong>請選擇常駐容器與持久卷（<code>/app/data</code>）方案</strong>。預設推薦免費的 <strong>Google Cloud</strong>；若不想碰 Terminal 則可選 <strong>PaaS</strong>：
+          為確保 WhatsApp 24 小時穩定在線不休眠，<strong>請選擇支援常駐容器與持久硬碟（<code>/app/data</code>）的方案</strong>。想零月費首推 <strong>Google Cloud</strong>；想全介面輕鬆上手則選 <strong>PaaS</strong>：
         </p>
         <table>
           <thead>
             <tr>
               <th>平台</th>
-              <th>預估費用</th>
-              <th>特點與適用對象</th>
+              <th>費用</th>
+              <th>特色與適合對象</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><strong>Google Cloud 免費機（推薦）</strong></td>
               <td><strong>免費（US$0 / 月）</strong></td>
-              <td><strong>免費，但要碰少量 Terminal 貼指令跑，遇問題可找 AI 幫忙</strong>；使用 Always Free <code>e2-micro</code>（選 <code>us-west1</code> 等美國區），同樣執行新版 Docker 映像並自動配發 HTTPS。</td>
+              <td><strong>零主機月費</strong>，僅需接觸少量 Terminal 貼指令執行，途中遇到任何問題都可直接問 AI 協助排解；使用 Always Free <code>e2-micro</code>（選 <code>us-west1</code> 等美國區），自動安裝 Docker 與 HTTPS。</td>
             </tr>
             <tr>
-              <td><strong>Zeabur（PaaS 選項）</strong></td>
-              <td>收月費（Dev Plan 約 US$5 / 月）</td>
-              <td><strong>UI 齊全、設置簡單</strong>（完全免終端機）；全中文介面、掛載 <code>/app/data</code> 卷自動啟用「先停舊再起新」防 WhatsApp 互踢，自動配發 HTTPS 網址。</td>
+              <td><strong>Zeabur（PaaS 首選）</strong></td>
+              <td>月費制（Dev Plan 約 US$5 / 月）</td>
+              <td><strong>UI 齊全、設置簡單</strong>（完全免碰 Terminal）；全中文介面，掛載 <code>/app/data</code> 卷後自動支援「先停舊再起新」防 WhatsApp 互踢，並自動配發 HTTPS 網址。</td>
             </tr>
             <tr>
               <td><strong>Railway（PaaS 備案）</strong></td>
-              <td>收月費（Hobby Plan 約 US$5 / 月）</td>
-              <td><strong>UI 齊全、設置簡單</strong>（完全免終端機）；原生支援本專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載 Volume 至 <code>/app/data</code> 即可常駐。</td>
+              <td>月費制（Hobby Plan 約 US$5 / 月）</td>
+              <td><strong>UI 齊全、設置簡單</strong>（完全免碰 Terminal）；原生支援專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載持久卷至 <code>/app/data</code> 即可穩定常駐。</td>
             </tr>
           </tbody>
         </table>
 
-        <p style="color:#6ee7b7;font-weight:700;margin:16px 0 6px;">選項 A（推薦）｜Google Cloud 免費機（免費，但要碰少量 Terminal 貼指令跑，遇問題可找 AI 幫忙）</p>
+        <p style="color:#6ee7b7;font-weight:700;margin:16px 0 6px;">選項 A（推薦）｜Google Cloud 免費機 — 零月費，少量 Terminal 貼指令即可完成</p>
         <ol>
-          <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建，免本機安裝任何工具）。</li>
-          <li>貼上並執行以下一行指令，依提示輸入至少 8 碼的擁有者密碼（腳本會自動開 <code>us-west1-b</code> 免費 <code>e2-micro</code>、僅開 80/443 埠、拉取最新版 Docker 映像並設定 Caddy 自動 HTTPS）：
+          <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建終端機，免在本機安裝任何軟體；若卡關隨時截圖問 AI 即可）。</li>
+          <li>貼上並執行以下一行指令，依提示輸入至少 8 碼的擁有者密碼（腳本會自動建立 <code>us-west1-b</code> 免費 <code>e2-micro</code>、僅開放 80/443 埠、拉取最新版 Docker 映像並自動配發 Caddy HTTPS）：
             <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/wtscheduler/main/scripts/gcp-docker-deploy.sh | bash</pre>
           </li>
-          <li>約等 2～3 分鐘，直接開啟終端機顯示的 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定。</li>
+          <li>等待約 2～3 分鐘，點擊終端機顯示的專屬網址 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定。</li>
         </ol>
 
-        <p style="color:#f1f5f9;font-weight:600;margin:18px 0 6px;">選項 B｜PaaS 一鍵部署：Zeabur／Railway（收月費，但 UI 齊全、設置簡單）</p>
+        <p style="color:#f1f5f9;font-weight:600;margin:18px 0 6px;">選項 B｜PaaS 平台（Zeabur／Railway）— 收月費，但 UI 齊全、設置最簡單</p>
         <ol>
           <li>在 Zeabur 或 Railway 匯入 <a href="https://github.com/aicoding0625/wtscheduler" target="_blank" rel="noreferrer">Wtscheduler GitHub 儲存庫</a> 或使用 <code>zeabur-template.yaml</code>。</li>
           <li>在環境變數填入：
