@@ -48,9 +48,10 @@ export function AuthScreen({ onAuthed }: Props) {
   const registrationOpen = authConfig ? authConfig.registrationOpen : false;
   const setupRequired = Boolean(authConfig?.setupRequired);
   const firstTimeSetup = Boolean(authConfig?.firstTimeSetup);
+  const singleOwnerMode = authConfig ? authConfig.singleOwnerMode : true;
 
   const handleSendOtp = async () => {
-    if (!username.trim()) {
+    if (!singleOwnerMode && !username.trim()) {
       setError('請先輸入你的帳號名稱');
       return;
     }
@@ -58,7 +59,7 @@ export function AuthScreen({ onAuthed }: Props) {
     setOtpSentMsg(null);
     setOtpBusy(true);
     try {
-      const res = await api.requestPasswordResetOtp(username.trim());
+      const res = await api.requestPasswordResetOtp(singleOwnerMode ? '' : username.trim());
       setOtpSentMsg(res.message || '驗證碼已發送到你的 WhatsApp 聊天室（5 分鐘內有效）');
       setOtpCooldown(res.cooldownSec || 60);
     } catch (err) {
@@ -84,7 +85,7 @@ export function AuthScreen({ onAuthed }: Props) {
     setLoading(true);
       try {
         const user = await api.resetPasswordWithOtp({
-          username: username.trim(),
+          username: singleOwnerMode ? '' : username.trim(),
           otp: otp.trim(),
           newPassword: password,
         });
@@ -106,9 +107,9 @@ export function AuthScreen({ onAuthed }: Props) {
     try {
       const user =
         mode === 'login'
-          ? await api.login({ username, password })
+          ? await api.login({ username: singleOwnerMode ? '' : username, password })
           : await api.register({
-              username,
+              username: singleOwnerMode ? (authConfig?.defaultUsername || 'ws') : username,
               password,
               displayName,
               ...(authConfig?.requiresSetupCode ? { setupCode } : {}),
@@ -181,7 +182,7 @@ export function AuthScreen({ onAuthed }: Props) {
             <div>
               <strong>歡迎首次啟用 WhatSchedule！</strong>
               <br />
-              請先設定您的登入密碼（預設帳號為 <code>{authConfig?.defaultUsername || 'ws'}</code>），完成後系統將自動鎖定公開註冊。
+              請設定您的專屬登入密碼，完成後系統將自動鎖定公開註冊。
             </div>
           </div>
         ) : registrationOpen ? (
@@ -230,20 +231,22 @@ export function AuthScreen({ onAuthed }: Props) {
         <form onSubmit={handleSubmit} className="auth-form">
           {error && <div className="auth-error">{error}</div>}
 
-          <div className="field">
-            <label>
-              <UserIcon size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-              帳號
-            </label>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="例如：ws（2~32 字元英數）"
-              autoComplete="username"
-              required
-            />
-          </div>
+          {!singleOwnerMode && (
+            <div className="field">
+              <label>
+                <UserIcon size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
+                帳號
+              </label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="例如：ws（2~32 字元英數）"
+                autoComplete="username"
+                required
+              />
+            </div>
+          )}
 
           {mode === 'register' && !firstTimeSetup && (
             <div className="field">
@@ -279,7 +282,7 @@ export function AuthScreen({ onAuthed }: Props) {
                 <button
                   type="button"
                   className="btn btn-wa btn-sm"
-                  disabled={otpBusy || otpCooldown > 0 || !username.trim()}
+                  disabled={otpBusy || otpCooldown > 0 || (!singleOwnerMode && !username.trim())}
                   onClick={handleSendOtp}
                 >
                   {otpBusy

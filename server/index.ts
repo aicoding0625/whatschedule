@@ -18,6 +18,7 @@ import {
   type AuthedRequest,
 } from './auth.js';
 import {
+  authenticateSingleOwner,
   authenticateUser,
   backupDatabase,
   changeUserPassword,
@@ -40,6 +41,7 @@ import {
   getMaskedSettings,
   getSettings,
   getUserById,
+  getSingleOwnerUser,
   getUserByUsername,
   hashPassword,
   isMaskedSecret,
@@ -229,7 +231,12 @@ app.post('/api/auth/register', authRateLimit, (req, res) => {
       }
     }
 
-    const { username, password, displayName } = req.body ?? {};
+    const { username: rawUsername, password, displayName } = req.body ?? {};
+    const defaultOwnerUsername = (process.env.OWNER_USERNAME || 'ws').trim().toLowerCase() || 'ws';
+    const username =
+      SINGLE_OWNER_MODE && (typeof rawUsername !== 'string' || !rawUsername.trim())
+        ? defaultOwnerUsername
+        : rawUsername;
     if (typeof username !== 'string' || typeof password !== 'string') {
       res.status(400).json({ error: '請輸入帳號與密碼' });
       return;
@@ -265,13 +272,21 @@ app.post('/api/auth/change-password', requireAuth, authRateLimit, (req: AuthedRe
 
 app.post('/api/auth/login', authRateLimit, (req, res) => {
   const { username, password } = req.body ?? {};
-  if (typeof username !== 'string' || typeof password !== 'string') {
+  if (typeof password !== 'string' || !password) {
+    res.status(400).json({ error: SINGLE_OWNER_MODE ? '請輸入密碼' : '請輸入帳號與密碼' });
+    return;
+  }
+  const cleanUsername = typeof username === 'string' ? username.trim() : '';
+  if (!SINGLE_OWNER_MODE && !cleanUsername) {
     res.status(400).json({ error: '請輸入帳號與密碼' });
     return;
   }
-  const user = authenticateUser(username, password);
+  const user =
+    SINGLE_OWNER_MODE && !cleanUsername
+      ? authenticateSingleOwner(password)
+      : authenticateUser(cleanUsername, password);
   if (!user) {
-    res.status(401).json({ error: '帳號或密碼錯誤' });
+    res.status(401).json({ error: SINGLE_OWNER_MODE ? '密碼錯誤' : '帳號或密碼錯誤' });
     return;
   }
   const session = createSession(user.id);
@@ -302,12 +317,12 @@ const passwordResetOtps = new Map<string, PasswordResetOtpEntry>();
 
 app.post('/api/auth/forgot-password/request', authRateLimit, async (req, res) => {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
-  if (!username) {
+  if (!SINGLE_OWNER_MODE && !username) {
     res.status(400).json({ error: '請輸入要重設密碼的帳號名稱' });
     return;
   }
 
-  const user = getUserByUsername(username);
+  const user = SINGLE_OWNER_MODE && !username ? getSingleOwnerUser() : getUserByUsername(username);
   if (!user) {
     res.status(400).json({ error: '找不到此帳號，請確認帳號名稱是否正確' });
     return;
@@ -358,8 +373,10 @@ app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
   const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
   const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
 
-  if (!username || !otp || !newPassword) {
-    res.status(400).json({ error: '請填寫帳號、6 位數驗證碼與新密碼' });
+  if ((!SINGLE_OWNER_MODE && !username) || !otp || !newPassword) {
+    res.status(400).json({
+      error: SINGLE_OWNER_MODE ? '請填寫 6 位數驗證碼與新密碼' : '請填寫帳號、6 位數驗證碼與新密碼',
+    });
     return;
   }
   if (newPassword.length < 8) {
@@ -367,7 +384,7 @@ app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
     return;
   }
 
-  const user = getUserByUsername(username);
+  const user = SINGLE_OWNER_MODE && !username ? getSingleOwnerUser() : getUserByUsername(username);
   if (!user) {
     res.status(400).json({ error: '驗證碼無效或已過期' });
     return;

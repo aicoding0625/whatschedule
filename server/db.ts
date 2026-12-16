@@ -253,6 +253,22 @@ export function getUserByUsername(username: string): User | null {
   return row ? mapUser(row) : null;
 }
 
+export function getSingleOwnerUser(): User | null {
+  const row = db
+    .prepare<unknown[], UserRow>(`SELECT * FROM users ORDER BY created_at ASC LIMIT 1`)
+    .get();
+  return row ? mapUser(row) : null;
+}
+
+export function authenticateSingleOwner(password: string): User | null {
+  const row = db
+    .prepare<unknown[], UserRow>(`SELECT * FROM users ORDER BY created_at ASC LIMIT 1`)
+    .get();
+  if (!row) return null;
+  if (!verifyPassword(password, row.password_hash)) return null;
+  return mapUser(row);
+}
+
 export function countUsers(): number {
   const row = db.prepare<unknown[], { cnt: number }>(`SELECT COUNT(*) as cnt FROM users`).get();
   return row?.cnt ?? 0;
