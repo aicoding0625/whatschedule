@@ -309,16 +309,17 @@ export function App() {
               </div>
               <div>• 時區：<code>{settings?.timezone || 'Asia/Taipei'}</code></div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button className="btn btn-sm" onClick={() => setSettingsSection('notify')}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', alignItems: 'center' }}>
+              <button className="btn btn-sm" style={{ whiteSpace: 'nowrap' }} onClick={() => setSettingsSection('notify')}>
                 <Settings size={14} /> 設定
               </button>
               <button
                 className="btn btn-wa btn-sm"
+                style={{ whiteSpace: 'nowrap' }}
                 disabled={sendingBoard}
                 onClick={handleSendBoardLink}
               >
-                📌 {sendingBoard ? '傳送中...' : '傳送看板連結到 WhatsApp'}
+                📌 {sendingBoard ? '傳送中...' : '傳送看板連結'}
               </button>
             </div>
             {boardMsg && <div style={{ fontSize: 12.5, color: '#334155' }}>{boardMsg}</div>}

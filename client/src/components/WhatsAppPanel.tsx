@@ -264,20 +264,26 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap', alignItems: 'center' }}>
           {onOpenSettings && (
-            <button type="button" className="btn btn-sm" onClick={onOpenSettings}>
-              <Settings size={14} /> 設定
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' }}
+              onClick={onOpenSettings}
+            >
+              <Settings size={13} /> 設定
             </button>
           )}
           {status.state === 'disconnected' ? (
             mode === 'qr' && (
               <button
                 className="btn btn-wa btn-sm"
+                style={{ padding: '5px 10px', fontSize: 12, whiteSpace: 'nowrap' }}
                 disabled={busy}
                 onClick={() => runAction(api.connectWhatsApp)}
               >
-                <PlugZap size={15} /> 產生 QR Code
+                <PlugZap size={14} /> 產生 QR Code
               </button>
             )
           ) : (
@@ -285,25 +291,28 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
               {status.state === 'connected' && (
                 <button
                   className="btn btn-wa btn-sm"
+                  style={{ padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' }}
                   disabled={busy}
                   onClick={handleTestSend}
                 >
-                  <Send size={14} /> 發送測試訊息
+                  <Send size={13} /> 測試
                 </button>
               )}
               <button
                 className="btn btn-sm"
+                style={{ padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' }}
                 disabled={busy}
                 onClick={() => runAction(api.disconnectWhatsApp)}
               >
-                <Plug size={15} /> 暫時中斷
+                <Plug size={13} /> 中斷
               </button>
               <button
                 className="btn btn-danger btn-sm"
+                style={{ padding: '5px 8px', fontSize: 12, whiteSpace: 'nowrap' }}
                 disabled={busy}
                 onClick={() => runAction(api.logoutWhatsApp)}
               >
-                <LogOut size={15} /> 登出裝置
+                <LogOut size={13} /> 登出
               </button>
             </>
           )}
