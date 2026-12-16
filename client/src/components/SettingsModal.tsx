@@ -984,12 +984,14 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
             )}
 
             <div className="field" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Bell size={15} color="#0284c7" />
-                手機鎖屏推播通知
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Bell size={15} color="#0284c7" />
+                  手機鎖屏推播通知
+                </span>
                 {pushDeviceCount > 0 && (
                   <span style={{ fontSize: 12, color: '#15803d', fontWeight: 500 }}>
-                    （已啟用 {pushDeviceCount} 台裝置）
+                    已啟用 {pushDeviceCount} 台裝置
                   </span>
                 )}
               </label>
