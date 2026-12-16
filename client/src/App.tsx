@@ -1,11 +1,13 @@
 import {
   Bell,
   CalendarDays,
+  Check,
   CheckCircle2,
   Cloud,
   LogOut,
   RefreshCw,
   Settings,
+  Share2,
   Sparkles,
   User as UserIcon,
   XCircle,
@@ -39,6 +41,7 @@ export function App() {
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [sendingBoard, setSendingBoard] = useState(false);
   const [boardMsg, setBoardMsg] = useState<string | null>(null);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   useEffect(() => {
     api
@@ -146,6 +149,31 @@ export function App() {
       setBoardMsg(`❌ ${err instanceof Error ? err.message : '傳送失敗'}`);
     } finally {
       setSendingBoard(false);
+    }
+  };
+
+  const handleShareToFriend = async () => {
+    const shareText =
+      '我在用 WhatSchedule 管理行程和待辦，超方便！\n' +
+      '直接在 WhatsApp 打字或丟一張截圖，AI 就會自動記好行程、設定提醒和待辦限期，還會同步手機鎖屏通知，資料全部留在自己的空間。\n' +
+      '免費自架教學：https://whatschedule.aicoding0625.com';
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareText);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = shareText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      // ignore
     }
   };
 
@@ -326,15 +354,30 @@ export function App() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8, flexWrap: 'nowrap' }}>
           <button
             className="btn btn-sm"
+            style={{ whiteSpace: 'nowrap' }}
+            onClick={handleShareToFriend}
+            title="複製推薦文案與公開網址"
+          >
+            {copiedShare ? <Check size={14} color="#15803d" /> : <Share2 size={14} />}
+            {copiedShare ? '已複製' : '分享給朋友'}
+          </button>
+          <button
+            className="btn btn-sm"
+            style={{ whiteSpace: 'nowrap' }}
             onClick={() => setSettingsSection('account')}
             title="修改密碼與資料備份"
           >
             <Settings size={15} /> 其他設定
           </button>
-          <button className="btn btn-sm" onClick={handleLogout} title="登出帳號">
+          <button
+            className="btn btn-sm"
+            style={{ whiteSpace: 'nowrap' }}
+            onClick={handleLogout}
+            title="登出帳號"
+          >
             <LogOut size={15} /> 登出
           </button>
         </div>
