@@ -603,9 +603,11 @@ app.post(
   express.raw({ type: ['application/gzip', 'application/octet-stream'], limit: MAX_BACKUP_BYTES }),
   async (req: AuthedRequest, res) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-import-'));
-    const rollbackDir = path.join(tmpDir, 'rollback');
     const stageDir = path.join(tmpDir, 'stage');
     const dataDir = getDataDir();
+    const rollbackDir = path.join(dataDir, `rollback-${Date.now()}`);
+    let dbClosed = false;
+    let rollbackCreated = false;
 
     try {
       const buf = Buffer.isBuffer(req.body) ? req.body : null;
@@ -621,17 +623,31 @@ app.post(
       const archivePath = path.join(tmpDir, 'upload.tar.gz');
       fs.writeFileSync(archivePath, buf);
 
-      // Anti-Zip-Slip: inspect all archive entries before extracting
+      // Anti-Zip-Slip & Anti-Symlink: inspect both entry types and names before extracting
+      const { stdout: verboseOut } = await execFileAsync('tar', ['-tvzf', archivePath]);
+      const verboseLines = verboseOut
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (verboseLines.length === 0) {
+        res.status(400).json({ error: '備份檔案為空' });
+        return;
+      }
+
+      for (const line of verboseLines) {
+        const typeChar = line[0];
+        if (typeChar !== '-' && typeChar !== 'd') {
+          res.status(400).json({ error: `備份檔包含不允許的檔案類型（禁止符號連結／特殊節點）：${line.slice(0, 80)}` });
+          return;
+        }
+      }
+
       const { stdout: listOut } = await execFileAsync('tar', ['-tzf', archivePath]);
       const entries = listOut
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean);
-
-      if (entries.length === 0) {
-        res.status(400).json({ error: '備份檔案為空' });
-        return;
-      }
 
       for (const entry of entries) {
         const cleaned = entry.replace(/^\.\//, '');
@@ -664,9 +680,15 @@ app.post(
         return;
       }
 
-      // Verify staged SQLite DB integrity and clear all old sessions
+      // Verify staged SQLite DB integrity (PRAGMA integrity_check + schema) and clear all old sessions
       const testDb = new Database(stagedDbPath);
       try {
+        const integrity = testDb
+          .prepare<unknown[], { integrity_check: string }>(`PRAGMA integrity_check`)
+          .all();
+        if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') {
+          throw new Error('wtscheduler.db 完整性檢查失敗（資料庫可能已損毀）');
+        }
         const tables = testDb
           .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='users'`)
           .all();
@@ -678,8 +700,9 @@ app.post(
         testDb.close();
       }
 
-      // Take rollback snapshot of existing data before touching live files
+      // Take persistent rollback snapshot inside DATA_DIR before closing live DB
       fs.mkdirSync(rollbackDir, { recursive: true });
+      rollbackCreated = true;
       const liveDbPath = path.join(dataDir, 'wtscheduler.db');
       const liveWaAuth = path.join(dataDir, 'wa-auth');
       if (fs.existsSync(liveDbPath)) {
@@ -696,6 +719,7 @@ app.post(
         new Promise((resolve) => setTimeout(resolve, 4000)),
       ]);
       closeDatabase();
+      dbClosed = true;
 
       try {
         for (const suffix of ['', '-wal', '-shm']) {
@@ -712,7 +736,7 @@ app.post(
           fs.cpSync(stagedWaAuth, liveWaAuth, { recursive: true });
         }
       } catch (swapErr) {
-        // Attempt rollback
+        console.error(`[Backup] 檔案替換失敗，嘗試從持久快照回滾：${rollbackDir}`, swapErr);
         try {
           const rbDb = path.join(rollbackDir, 'wtscheduler.db');
           if (fs.existsSync(rbDb)) fs.copyFileSync(rbDb, liveDbPath);
@@ -721,11 +745,16 @@ app.post(
             fs.rmSync(liveWaAuth, { recursive: true, force: true });
             fs.cpSync(rbWa, liveWaAuth, { recursive: true });
           }
-        } catch {
-          // ignore secondary rollback errors
+          console.error('[Backup] 已完成回滾，即將重啟容器重新掛載資料庫。');
+        } catch (rbErr) {
+          console.error(`[Backup] 回滾失敗，已保留快照供人工救援：${rollbackDir}`, rbErr);
         }
         throw swapErr;
       }
+
+      // Swap succeeded: remove sensitive rollback snapshot immediately
+      fs.rmSync(rollbackDir, { recursive: true, force: true });
+      rollbackCreated = false;
 
       clearSessionCookie(req, res);
       res.json({
@@ -734,11 +763,17 @@ app.post(
       });
 
       fs.rmSync(tmpDir, { recursive: true, force: true });
-      // Exit with non-zero code so Docker/Railway/Zeabur restart policy always brings the fresh DB back up
       setTimeout(() => process.exit(1), 400);
     } catch (err) {
       fs.rmSync(tmpDir, { recursive: true, force: true });
       res.status(400).json({ error: err instanceof Error ? err.message : '匯入備份失敗' });
+      if (dbClosed) {
+        // Never leave process running with a closed SQLite handle
+        if (rollbackCreated) {
+          console.error(`[Backup] 異常退出前保留回滾快照於：${rollbackDir}`);
+        }
+        setTimeout(() => process.exit(1), 400);
+      }
     }
   }
 );

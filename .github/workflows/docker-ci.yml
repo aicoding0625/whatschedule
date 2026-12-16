@@ -18,6 +18,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js & run reproducible smoke tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install, build, and run smoke-test suite
+        run: |
+          npm ci
+          npx tsc -p tsconfig.client.json --noEmit
+          npm run build:client
+          npm run build:server
+          npm test
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 

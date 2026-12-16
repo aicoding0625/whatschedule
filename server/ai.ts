@@ -485,8 +485,8 @@ function handleFallbackCommands(
 
   return {
     reply:
-      '⚙️ 目前尚未設定 AI API Key（Gemini 或 OpenAI），無法使用自然語言解析。\n\n' +
-      '請在網頁版「設定」中填入 API Key，或先使用基本指令：\n' +
+      '⚙️ 目前尚未設定 OpenRouter API Key，無法使用自然語言解析。\n\n' +
+      '請在網頁「設定」中填入 OpenRouter API Key，或先使用基本指令：\n' +
       '• `/today` — 查看今日行程\n' +
       '• `/list` — 查看未來 14 天行程\n' +
       '• `/add 2026-12-16 15:00 開會` — 新增行程',
@@ -667,6 +667,8 @@ function describePendingAction(userId: string, raw: RawAIAction, timeZone: strin
   const actionType = (raw.type || raw.action || '').toLowerCase();
   const eventId = raw.eventId || raw.event_id || raw.id;
   const todoId = raw.todoId || raw.todo_id || raw.id;
+  const newTitle = raw.title || raw.summary;
+  const newStart = raw.startTime || raw.start_time;
 
   if (actionType === 'delete_event' || actionType === 'delete') {
     const ev = eventId ? getEventById(userId, eventId) : null;
@@ -676,18 +678,26 @@ function describePendingAction(userId: string, raw: RawAIAction, timeZone: strin
   }
   if (actionType === 'update_event' || actionType === 'update') {
     const ev = eventId ? getEventById(userId, eventId) : null;
-    const label = ev ? `${formatDateTimeInTz(ev.startTime, timeZone)} — ${ev.title}` : eventId || '未知';
-    return `• 修改行程：${label}`;
+    const oldLabel = ev
+      ? `${formatDateTimeInTz(ev.startTime, timeZone)} — ${ev.title}`
+      : eventId || '未知';
+    const changes: string[] = [];
+    if (newStart) changes.push(formatDateTimeInTz(newStart, timeZone));
+    if (newTitle) changes.push(newTitle);
+    if (raw.location) changes.push(`📍${raw.location}`);
+    const newLabel = changes.length > 0 ? changes.join(' — ') : '（欄位更新）';
+    return `• 修改行程：${oldLabel} → ${newLabel}`;
   }
   if (actionType === 'delete_todo' || actionType === 'update_todo' || actionType === 'complete_todo') {
     const todo = todoId ? listTodos(userId, true).find((t) => t.id === todoId) : null;
-    const verb =
-      actionType === 'delete_todo'
-        ? '刪除待辦'
-        : actionType === 'complete_todo'
-          ? '完成待辦'
-          : '修改待辦';
-    return `• ${verb}：${todo ? todo.title : todoId || '未知'}`;
+    const oldTitle = todo ? todo.title : todoId || '未知';
+    if (actionType === 'delete_todo') return `• 刪除待辦：${oldTitle}`;
+    if (actionType === 'complete_todo') return `• 完成待辦：${oldTitle}`;
+    const nextParts: string[] = [];
+    if (newTitle) nextParts.push(newTitle);
+    if (raw.priority) nextParts.push(`優先度=${raw.priority}`);
+    if (raw.completed !== undefined) nextParts.push(raw.completed ? '已完成' : '未完成');
+    return `• 修改待辦：${oldTitle} → ${nextParts.length > 0 ? nextParts.join('、') : '（欄位更新）'}`;
   }
   return `• ${actionType}`;
 }
@@ -702,18 +712,29 @@ export async function processAssistantMessage(
   const tz = settings.timezone || 'Asia/Taipei';
 
   // Programmatic confirmation/cancellation for pending screenshot-triggered destructive actions (bypasses AI)
-  if (!image) {
-    const pending = getPendingActions(userId);
+  const pending = getPendingActions(userId);
+  if (pending) {
     const trimmed = userText.trim();
-    if (pending && /^(確認|確定|是|好|好的|執行|yes|y|ok)$/i.test(trimmed)) {
+    if (!image && trimmed === '確認') {
       let mutated = false;
       const executed: string[] = [];
+      const results: string[] = [];
       try {
         const list = JSON.parse(pending.actionsJson) as RawAIAction[];
         for (const raw of list) {
-          const r = executeRawAction(userId, raw, settings, source);
-          if (r.mutated) mutated = true;
-          if (r.actionTag) executed.push(r.actionTag);
+          const desc = describePendingAction(userId, raw, tz).replace(/^•\s*/, '');
+          try {
+            const r = executeRawAction(userId, raw, settings, source);
+            if (r.mutated && r.actionTag) {
+              mutated = true;
+              executed.push(r.actionTag);
+              results.push(`✅ ${desc}`);
+            } else {
+              results.push(`⚠️ 未找到或無法執行：${desc}`);
+            }
+          } catch {
+            results.push(`❌ 執行失敗：${desc}`);
+          }
         }
       } catch (err) {
         console.error('[Pending Action Execution Error]', err);
@@ -721,13 +742,13 @@ export async function processAssistantMessage(
       clearPendingActions(userId);
       lastImageByUser.delete(userId);
       const reply =
-        (executed.length > 0
-          ? `✅ 已確認並執行以下操作：\n${pending.summary}`
+        (results.length > 0
+          ? `已處理確認項目：\n${results.join('\n')}`
           : '⚠️ 找不到可執行的目標項目（可能已變更或刪除）。') +
         buildTodayRemainingFooter(userId, tz);
       return { reply, mutated, actions: executed };
     }
-    if (pending && /^(取消|不要|否|算了|no|n|cancel)$/i.test(trimmed)) {
+    if (!image && trimmed === '取消') {
       clearPendingActions(userId);
       lastImageByUser.delete(userId);
       return {
@@ -736,6 +757,8 @@ export async function processAssistantMessage(
         actions: [],
       };
     }
+    // Any other message immediately invalidates pending so later casual replies never trigger old deletions
+    clearPendingActions(userId);
   }
 
   const hasKey =
@@ -799,7 +822,7 @@ export async function processAssistantMessage(
     const message = err instanceof Error ? err.message : String(err);
     const visionHint =
       activeImage && /image|vision|multimodal|content|400|404/i.test(message)
-        ? '\n💡 提示：你目前選用的模型可能不支援看圖，請在設定改用支援視覺的模型（例如 OpenRouter 的 nvidia/nemotron-3.5-super-vl:free 或智譜 glm-4v-flash）。'
+        ? '\n💡 提示：你目前選用的模型可能不支援看圖，請在設定改用 OpenRouter 支援視覺的模型（例如 qwen/qwen3-vl-235b-a22b-instruct）。'
         : '';
     return {
       reply: `⚠️ AI 服務暫時發生錯誤，請檢查 API Key 或模型設定。\n(${message.slice(0, 180)})${visionHint}`,

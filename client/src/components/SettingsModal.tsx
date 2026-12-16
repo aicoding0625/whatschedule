@@ -12,9 +12,13 @@ interface Props {
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
 export function SettingsModal({ settings, onClose, onSave }: Props) {
+  const isLegacyNonOpenRouter =
+    settings.aiProvider === 'gemini' ||
+    (Boolean(settings.openaiBaseUrl?.trim()) &&
+      !settings.openaiBaseUrl.toLowerCase().includes('openrouter.ai'));
+
   const [form, setForm] = useState<AppSettings>({
     ...settings,
-    aiProvider: 'openai',
     openaiBaseUrl: settings.openaiBaseUrl?.trim() || OPENROUTER_BASE_URL,
     openaiModel: settings.openaiModel?.trim() || 'qwen/qwen3-vl-235b-a22b-instruct',
     geminiApiKey: '',
@@ -341,10 +345,28 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
               </div>
             </div>
 
+            {isLegacyNonOpenRouter && form.aiProvider === settings.aiProvider && (
+              <div
+                style={{
+                  fontSize: 12.5,
+                  color: '#92400e',
+                  background: '#fef3c7',
+                  border: '1px solid #f59e0b',
+                  borderRadius: 10,
+                  padding: '8px 12px',
+                  lineHeight: 1.5,
+                }}
+              >
+                ℹ️ 偵測到你目前使用舊版 AI 設定（
+                {settings.aiProvider === 'gemini' ? 'Gemini' : settings.openaiBaseUrl}
+                ）。若不輸入新的 OpenRouter API Key，儲存其他設定時會完整保留你原本的 AI 連線不受影響。
+              </div>
+            )}
+
             <div className="field">
               <label>
                 OpenRouter API Key{' '}
-                {settings.hasOpenaiApiKey && (
+                {settings.hasOpenaiApiKey && !isLegacyNonOpenRouter && (
                   <span style={{ fontSize: 12, color: '#15803d', fontWeight: 500 }}>
                     （已設定：{settings.openaiApiKey}）
                   </span>
@@ -354,16 +376,23 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 type="password"
                 value={form.openaiApiKey}
                 onChange={(e) => {
-                  setForm({
-                    ...form,
-                    aiProvider: 'openai',
-                    openaiBaseUrl: OPENROUTER_BASE_URL,
-                    openaiApiKey: e.target.value,
-                  });
+                  const val = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    ...(val.trim()
+                      ? { aiProvider: 'openai', openaiBaseUrl: OPENROUTER_BASE_URL }
+                      : {
+                          aiProvider: settings.aiProvider,
+                          openaiBaseUrl: settings.openaiBaseUrl?.trim() || OPENROUTER_BASE_URL,
+                        }),
+                    openaiApiKey: val,
+                  }));
                   setTestResult(null);
                 }}
                 placeholder={
-                  settings.hasOpenaiApiKey ? '已安全儲存，留空代表不修改' : 'sk-or-v1-...'
+                  settings.hasOpenaiApiKey && !isLegacyNonOpenRouter
+                    ? '已安全儲存，留空代表不修改'
+                    : 'sk-or-v1-...（填入即切換至 OpenRouter）'
                 }
               />
             </div>
