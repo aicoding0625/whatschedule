@@ -168,10 +168,21 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ mode }),
     }),
-  testNtfy: (ntfyUrl?: string) =>
-    request<{ ok: boolean }>('/api/ntfy/test', {
+  getPushStatus: () =>
+    request<{ publicKey: string; subscriptionCount: number }>('/api/push/status'),
+  subscribePush: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    request<{ ok: boolean; subscriptionCount: number }>('/api/push/subscribe', {
       method: 'POST',
-      body: JSON.stringify({ ntfyUrl }),
+      body: JSON.stringify(sub),
+    }),
+  unsubscribePush: (endpoint?: string) =>
+    request<{ ok: boolean; subscriptionCount: number }>('/api/push/unsubscribe', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+    }),
+  testPush: () =>
+    request<{ ok: boolean; sent: number }>('/api/push/test', {
+      method: 'POST',
     }),
 
   listMessages: () =>

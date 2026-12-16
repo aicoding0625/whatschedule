@@ -142,27 +142,41 @@ try {
   });
   assert(pairShort.status === 400, '/api/whatsapp/pairing-code rejects short invalid phone number');
 
-  // ntfy test endpoint auth & validation
-  const ntfyUnauth = await fetch(`${srv.base}/api/ntfy/test`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ntfyUrl: 'ws-test1234' }),
-  });
-  assert(ntfyUnauth.status === 401, '/api/ntfy/test requires owner session auth');
+  // Web Push (PWA) API auth, VAPID key generation, subscribe & unsubscribe
+  const pushUnauth = await fetch(`${srv.base}/api/push/status`);
+  assert(pushUnauth.status === 401, '/api/push/status requires owner session auth');
 
-  const ntfyEmpty = await fetch(`${srv.base}/api/ntfy/test`, {
+  const pushSt1 = await fetch(`${srv.base}/api/push/status`, {
+    headers: { Cookie: cookie1 },
+  }).then((r) => r.json());
+  assert(
+    typeof pushSt1.publicKey === 'string' && pushSt1.publicKey.length > 40 && pushSt1.subscriptionCount === 0,
+    '/api/push/status returns persistent VAPID publicKey and 0 initial subscriptions'
+  );
+
+  const pushBadSub = await fetch(`${srv.base}/api/push/subscribe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie1 },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ endpoint: 'http://insecure.example/push', keys: { p256dh: 'a', auth: 'b' } }),
   });
-  assert(ntfyEmpty.status === 400, '/api/ntfy/test rejects empty ntfyUrl (400)');
+  assert(pushBadSub.status === 400, '/api/push/subscribe rejects non-HTTPS endpoint (400)');
 
-  const ntfyMeta = await fetch(`${srv.base}/api/ntfy/test`, {
+  const pushGoodSub = await fetch(`${srv.base}/api/push/subscribe`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie1 },
-    body: JSON.stringify({ ntfyUrl: 'http://169.254.169.254/latest' }),
-  });
-  assert(ntfyMeta.status === 400, '/api/ntfy/test blocks metadata IP (400)');
+    body: JSON.stringify({
+      endpoint: 'https://web.push.apple.com/fake-sub-1',
+      keys: { p256dh: 'fake-p256dh-key', auth: 'fake-auth-key' },
+    }),
+  }).then((r) => r.json());
+  assert(pushGoodSub.ok === true && pushGoodSub.subscriptionCount === 1, '/api/push/subscribe saves HTTPS subscription');
+
+  const pushUnsub = await fetch(`${srv.base}/api/push/unsubscribe`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie1 },
+    body: JSON.stringify({ endpoint: 'https://web.push.apple.com/fake-sub-1' }),
+  }).then((r) => r.json());
+  assert(pushUnsub.ok === true && pushUnsub.subscriptionCount === 0, '/api/push/unsubscribe removes subscription');
 
   // Change password + session invalidation
   const chg = await fetch(`${srv.base}/api/auth/change-password`, {
@@ -507,7 +521,6 @@ import {
 } from './dist/server/db.js';
 import { processAssistantMessage } from './dist/server/ai.js';
 import { WhatsAppPool, WhatsAppSession } from './dist/server/whatsapp.js';
-import { parseNtfyTarget } from './dist/server/ntfy.js';
 
 const assert = (cond, msg) => {
   if (!cond) throw new Error('UNIT ASSERTION FAILED: ' + msg);
@@ -625,26 +638,6 @@ assert(
 );
 
 await session.disconnect();
-
-// --- ntfy URL parser tests ---
-const t1 = parseNtfyTarget('ws-abc12345');
-assert(
-  t1 && t1.endpoint === 'https://ntfy.sh' && t1.topic === 'ws-abc12345',
-  'parseNtfyTarget expands plain topic to https://ntfy.sh'
-);
-const t2 = parseNtfyTarget('https://ntfy.example.com/custom/my_topic-1');
-assert(
-  t2 && t2.endpoint === 'https://ntfy.example.com/custom' && t2.topic === 'my_topic-1',
-  'parseNtfyTarget parses custom self-hosted ntfy URL'
-);
-let threwBadTopic = false;
-try {
-  parseNtfyTarget('bad topic with spaces');
-} catch {
-  threwBadTopic = true;
-}
-assert(threwBadTopic, 'parseNtfyTarget rejects invalid topic characters');
-
 closeDatabase();
 `,
     ],

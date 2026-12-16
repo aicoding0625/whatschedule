@@ -110,7 +110,6 @@ export interface AppSettings {
   dailyDigestEnabled: boolean;
   dailyTodayTimes: string;
   dailyTomorrowTimes: string;
-  ntfyUrl: string;
   shortcutToken: string;
 }
 

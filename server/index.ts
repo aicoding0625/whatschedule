@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { processAssistantMessage, resolveCanonicalBaseUrl } from './ai.js';
-import { sendNtfyMessage } from './ntfy.js';
+import { getVapidPublicKey, sendWebPushToUser } from './webpush.js';
 import {
   clearSessionCookie,
   requireAuth,
@@ -20,12 +20,14 @@ import {
   backupDatabase,
   changeUserPassword,
   closeDatabase,
+  countPushSubscriptions,
   countUsers,
   createEvent,
   createSession,
   createTodo,
   createUser,
   deleteEvent,
+  deletePushSubscription,
   deleteSession,
   deleteTodo,
   ensureOwnerFromEnv,
@@ -46,6 +48,7 @@ import {
   updateEvent,
   updateSettings,
   updateTodo,
+  upsertPushSubscription,
 } from './db.js';
 
 const execFileAsync = promisify(execFile);
@@ -1059,38 +1062,65 @@ app.post('/api/digest/test', requireAuth, async (req: AuthedRequest, res) => {
     rawMode === 'next_week' ? 'next_week' : rawMode === 'tomorrow' ? 'tomorrow' : 'today';
   const ok = await sendDigestNow(req.user!.id, mode);
   if (!ok) {
-    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線且未設定 ntfy，無法發送摘要' });
+    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線且尚未開啟手機推播，無法發送摘要' });
     return;
   }
   res.json({ ok: true, mode });
 });
 
-app.post('/api/ntfy/test', requireAuth, async (req: AuthedRequest, res) => {
-  const userId = req.user!.id;
-  const saved = getSettings(userId);
-  const rawTarget =
-    typeof req.body?.ntfyUrl === 'string' && req.body.ntfyUrl.trim()
-      ? req.body.ntfyUrl.trim()
-      : saved.ntfyUrl.trim();
-  if (!rawTarget) {
-    res.status(400).json({ ok: false, error: '請先填入 ntfy 私密頻道名稱或網址' });
+// --- Web Push (PWA) Notifications ---
+app.get('/api/push/status', requireAuth, (req: AuthedRequest, res) => {
+  res.json({
+    publicKey: getVapidPublicKey(),
+    subscriptionCount: countPushSubscriptions(req.user!.id),
+  });
+});
+
+app.post('/api/push/subscribe', requireAuth, (req: AuthedRequest, res) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
+  const p256dh = typeof req.body?.keys?.p256dh === 'string' ? req.body.keys.p256dh.trim() : '';
+  const auth = typeof req.body?.keys?.auth === 'string' ? req.body.keys.auth.trim() : '';
+
+  if (!endpoint.startsWith('https://') || !p256dh || !auth) {
+    res.status(400).json({ error: '無效的推播訂閱資料（僅接受 HTTPS endpoint）' });
     return;
   }
-  try {
-    await sendNtfyMessage(rawTarget, {
-      title: 'WhatSchedule 通知測試',
-      message: '手機推播已連線成功！之後的行程提醒與每日摘要都會同步通知你。',
-      click: `${resolveCanonicalBaseUrl(userId)}/board`,
-      priority: 3,
-      tags: ['white_check_mark'],
-    });
-    res.json({ ok: true });
-  } catch (err) {
+
+  upsertPushSubscription(req.user!.id, {
+    endpoint,
+    p256dh,
+    auth,
+    userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '',
+  });
+  res.json({ ok: true, subscriptionCount: countPushSubscriptions(req.user!.id) });
+});
+
+app.post('/api/push/unsubscribe', requireAuth, (req: AuthedRequest, res) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : undefined;
+  deletePushSubscription(req.user!.id, endpoint || undefined);
+  res.json({ ok: true, subscriptionCount: countPushSubscriptions(req.user!.id) });
+});
+
+app.post('/api/push/test', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  if (countPushSubscriptions(userId) === 0) {
+    res.status(400).json({ ok: false, error: '尚未開啟任何裝置的推播通知' });
+    return;
+  }
+  const result = await sendWebPushToUser(userId, {
+    title: 'WhatSchedule 通知測試',
+    body: '手機鎖屏通知已開啟！之後的行程提醒與每日摘要都會準時通知你。',
+    url: '/board',
+    tag: 'whatschedule-test',
+  });
+  if (result.sent === 0) {
     res.status(400).json({
       ok: false,
-      error: err instanceof Error ? err.message : 'ntfy 測試推播失敗',
+      error: '推播發送失敗，請重新開啟此裝置的通知權限後再試',
     });
+    return;
   }
+  res.json({ ok: true, sent: result.sent });
 });
 
 // --- Message Logs & Simulator Chat (per user) ---

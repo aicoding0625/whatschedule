@@ -130,6 +130,18 @@ function ensureMultiUserSchema() {
       summary TEXT NOT NULL,
       expires_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      endpoint TEXT NOT NULL UNIQUE,
+      p256dh TEXT NOT NULL,
+      auth TEXT NOT NULL,
+      user_agent TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id);
   `);
 
   // Safe migration: add iCloud sync columns if not present yet
@@ -878,7 +890,6 @@ export function getSettings(userId: string): AppSettings {
     dailyDigestEnabled: saved.dailyDigestEnabled !== 'false',
     dailyTodayTimes: saved.dailyTodayTimes ?? '07:30,11:30,17:30',
     dailyTomorrowTimes: saved.dailyTomorrowTimes ?? '23:00',
-    ntfyUrl: saved.ntfyUrl ?? '',
     shortcutToken: getOrCreateShortcutToken(userId),
   };
 }
@@ -937,4 +948,91 @@ export function updateSettings(userId: string, partial: Partial<AppSettings>): A
     tx(entries);
   }
   return getSettings(userId);
+}
+
+// --- App Meta & Web Push Subscriptions ---
+export function getAppMeta(key: string): string | null {
+  const row = db
+    .prepare<unknown[], { value: string }>(`SELECT value FROM app_meta WHERE key = ?`)
+    .get(key);
+  return row ? row.value : null;
+}
+
+export function setAppMeta(key: string, value: string): void {
+  db.prepare(`INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)`).run(key, value);
+}
+
+export interface StoredPushSubscription {
+  id: string;
+  userId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  userAgent: string;
+  createdAt: string;
+}
+
+export function upsertPushSubscription(
+  userId: string,
+  input: { endpoint: string; p256dh: string; auth: string; userAgent?: string }
+): void {
+  const id = uuidv4();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, user_agent, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET
+      user_id = excluded.user_id,
+      p256dh = excluded.p256dh,
+      auth = excluded.auth,
+      user_agent = excluded.user_agent
+  `).run(id, userId, input.endpoint, input.p256dh, input.auth, (input.userAgent || '').slice(0, 200), now);
+}
+
+export function listPushSubscriptions(userId: string): StoredPushSubscription[] {
+  const rows = db
+    .prepare<
+      unknown[],
+      {
+        id: string;
+        user_id: string;
+        endpoint: string;
+        p256dh: string;
+        auth: string;
+        user_agent: string;
+        created_at: string;
+      }
+    >(`SELECT * FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC`)
+    .all(userId);
+  return rows.map((r) => ({
+    id: r.id,
+    userId: r.user_id,
+    endpoint: r.endpoint,
+    p256dh: r.p256dh,
+    auth: r.auth,
+    userAgent: r.user_agent,
+    createdAt: r.created_at,
+  }));
+}
+
+export function countPushSubscriptions(userId: string): number {
+  const row = db
+    .prepare<unknown[], { cnt: number }>(
+      `SELECT COUNT(*) as cnt FROM push_subscriptions WHERE user_id = ?`
+    )
+    .get(userId);
+  return row?.cnt ?? 0;
+}
+
+export function deletePushSubscription(userId: string, endpoint?: string): number {
+  if (endpoint) {
+    return db
+      .prepare(`DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`)
+      .run(userId, endpoint).changes;
+  }
+  return db.prepare(`DELETE FROM push_subscriptions WHERE user_id = ?`).run(userId).changes;
+}
+
+export function deletePushSubscriptionByEndpoint(endpoint: string): void {
+  db.prepare(`DELETE FROM push_subscriptions WHERE endpoint = ?`).run(endpoint);
 }

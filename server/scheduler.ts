@@ -13,8 +13,8 @@ import {
   setRawSettingValue,
 } from './db.js';
 import { syncUserGoogleIcs, syncUserICloud } from './icloud.js';
-import { sendNtfyForUser } from './ntfy.js';
 import type { CalendarEvent } from './types.js';
+import { hasPushSubscriptions, sendWebPushToUser } from './webpush.js';
 import { whatsappPool } from './whatsapp.js';
 
 let timer: NodeJS.Timeout | null = null;
@@ -170,11 +170,10 @@ export async function sendDigestNow(
   userId: string,
   mode: 'today' | 'tomorrow' | 'next_week'
 ): Promise<boolean> {
-  const settings = getSettings(userId);
   const session = whatsappPool.getSession(userId);
   const waStatus = session.getStatus();
-  const hasNtfy = Boolean(settings.ntfyUrl.trim());
-  if (waStatus.state !== 'connected' && !hasNtfy) return false;
+  const hasPush = hasPushSubscriptions(userId);
+  if (waStatus.state !== 'connected' && !hasPush) return false;
 
   const text = buildDigestMessage(userId, mode);
   let waSent = false;
@@ -191,20 +190,23 @@ export async function sendDigestNow(
     }
   }
 
-  let ntfySent = false;
-  if (hasNtfy) {
+  let pushSent = false;
+  if (hasPush) {
     const title = mode === 'today' ? 'WhatSchedule 今日行程提醒' : 'WhatSchedule 本週行程預告';
     try {
-      ntfySent = await sendNtfyForUser(userId, title, text, {
-        priority: 3,
-        tags: ['calendar'],
+      const res = await sendWebPushToUser(userId, {
+        title,
+        body: text,
+        url: '/board',
+        tag: `digest-${mode}`,
       });
+      pushSent = res.sent > 0;
     } catch (err) {
-      console.error(`[Ntfy:${userId}] digest push failed:`, err);
+      console.error(`[WebPush:${userId}] digest push failed:`, err);
     }
   }
 
-  return waSent || ntfySent;
+  return waSent || pushSent;
 }
 
 function parseTimeList(raw: string): string[] {
@@ -235,7 +237,7 @@ async function checkDailyDigests(): Promise<void> {
     if (!settings.dailyDigestEnabled) continue;
 
     const session = whatsappPool.getSession(userId);
-    if (session.getStatus().state !== 'connected' && !settings.ntfyUrl.trim()) continue;
+    if (session.getStatus().state !== 'connected' && !hasPushSubscriptions(userId)) continue;
 
     const tz = settings.timezone || 'Asia/Taipei';
     const local = getTzParts(now, tz);
@@ -331,21 +333,22 @@ async function checkReminders(): Promise<void> {
         }
       }
 
-      let ntfySent = false;
-      if (settings.ntfyUrl.trim()) {
+      let pushSent = false;
+      if (hasPushSubscriptions(event.userId)) {
         try {
-          ntfySent = await sendNtfyForUser(
-            event.userId,
-            `行程提醒：${event.title}`,
-            reminderText,
-            { priority: 4, tags: ['alarm_clock'] }
-          );
+          const res = await sendWebPushToUser(event.userId, {
+            title: `⏰ ${event.title}`,
+            body: reminderText,
+            url: '/board',
+            tag: `event-${event.id}`,
+          });
+          pushSent = res.sent > 0;
         } catch (err) {
-          console.error(`[Scheduler:${event.userId}] Failed to send ntfy reminder:`, err);
+          console.error(`[Scheduler:${event.userId}] Failed to send Web Push reminder:`, err);
         }
       }
 
-      if (waSent || ntfySent) {
+      if (waSent || pushSent) {
         markReminderSent(event.id);
         whatsappPool.emit('events_updated', event.userId);
       }
