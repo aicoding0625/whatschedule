@@ -1215,11 +1215,24 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"
-                    disabled={updatingApp}
+                    disabled={
+                      updatingApp ||
+                      Boolean(
+                        updateInfo?.currentCommit &&
+                          updateInfo?.latestCommit &&
+                          !updateInfo.hasUpdate
+                      )
+                    }
                     onClick={handleSelfUpdate}
                   >
                     <RefreshCw size={14} className={updatingApp ? 'spin' : ''} />
-                    {updatingApp ? '更新重啟中...' : '立即自動更新'}
+                    {updatingApp
+                      ? '更新重啟中...'
+                      : updateInfo?.currentCommit &&
+                          updateInfo?.latestCommit &&
+                          !updateInfo.hasUpdate
+                        ? '已是最新版本'
+                        : '立即自動更新'}
                   </button>
                 )}
               </div>
