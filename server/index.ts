@@ -33,6 +33,7 @@ import {
   deleteSession,
   deleteTodo,
   ensureOwnerFromEnv,
+  seedRailwayTrialReminderIfNeeded,
   getDataDir,
   getDbPath,
   getEventById,
@@ -185,14 +186,18 @@ app.get(['/install/wtscheduler-bundle.tar.gz', '/install/whatschedule-bundle.tar
 app.get('/api/auth/config', (_req, res) => {
   const userCount = countUsers();
   const hasSetupCode = Boolean(process.env.SETUP_CODE?.trim());
-  const setupRequired = SINGLE_OWNER_MODE && userCount === 0 && !hasSetupCode;
-  const registrationOpen = hasSetupCode && (!SINGLE_OWNER_MODE || userCount === 0);
+  const firstTimeSetup = SINGLE_OWNER_MODE && userCount === 0;
+  const setupRequired = false;
+  const registrationOpen = firstTimeSetup || (!SINGLE_OWNER_MODE && hasSetupCode);
   const requiresSetupCode = registrationOpen && hasSetupCode;
+  const defaultUsername = (process.env.OWNER_USERNAME || 'ws').trim().toLowerCase() || 'ws';
   res.json({
     singleOwnerMode: SINGLE_OWNER_MODE,
     registrationOpen,
     requiresSetupCode,
     setupRequired,
+    firstTimeSetup,
+    defaultUsername,
     version: APP_VERSION,
   });
 });
@@ -208,14 +213,6 @@ app.post('/api/auth/register', authRateLimit, (req, res) => {
     }
 
     const expectedSetupCode = process.env.SETUP_CODE?.trim();
-    if (SINGLE_OWNER_MODE && userCount === 0 && !expectedSetupCode) {
-      res.status(403).json({
-        error:
-          '安全保護：單一擁有者模式尚未完成初始化。請先於部署平台環境變數設定 OWNER_PASSWORD（至少 8 碼）或 SETUP_CODE 後再重啟容器。',
-      });
-      return;
-    }
-
     if (!SINGLE_OWNER_MODE && !expectedSetupCode) {
       res.status(403).json({
         error:
@@ -238,6 +235,9 @@ app.post('/api/auth/register', authRateLimit, (req, res) => {
       return;
     }
     const user = createUser(username, password, typeof displayName === 'string' ? displayName : '');
+    if (userCount === 0) {
+      seedRailwayTrialReminderIfNeeded(user.id);
+    }
     const session = createSession(user.id);
     setSessionCookie(req, res, session.token);
     res.status(201).json({ user });

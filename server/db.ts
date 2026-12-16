@@ -295,7 +295,7 @@ export function seedRailwayTrialReminderIfNeeded(userId: string): void {
     .get();
   if (already) return;
 
-  const tz = (process.env.TIMEZONE || 'Asia/Taipei').trim() || 'Asia/Taipei';
+  const tz = (process.env.TIMEZONE || 'Asia/Hong_Kong').trim() || 'Asia/Hong_Kong';
   const targetDate = new Date(Date.now() + 29 * 24 * 60 * 60 * 1000);
   try {
     createEvent(userId, {
@@ -945,7 +945,7 @@ export function getSettings(userId: string): AppSettings {
     defaultRemStr === '' || defaultRemStr === 'null' ? null : Number(defaultRemStr);
 
   return {
-    timezone: pick('timezone', 'TIMEZONE', 'Asia/Taipei'),
+    timezone: pick('timezone', 'TIMEZONE', 'Asia/Hong_Kong'),
     aiProvider: (pick('aiProvider', 'AI_PROVIDER', 'openai') === 'gemini'
       ? 'gemini'
       : 'openai') as 'gemini' | 'openai',

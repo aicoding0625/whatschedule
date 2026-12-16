@@ -63,16 +63,23 @@ try {
 
   const cfg = await fetch(`${base}/api/auth/config`).then((r) => r.json());
   assert(
-    cfg.setupRequired === true && cfg.registrationOpen === false,
-    'Anti-hijack: setupRequired=true & registrationOpen=false when unconfigured'
+    cfg.firstTimeSetup === true && cfg.registrationOpen === true && cfg.defaultUsername === 'ws',
+    'Zero-env first-time setup: firstTimeSetup=true, registrationOpen=true, defaultUsername=ws'
   );
 
-  const reg = await fetch(`${base}/api/auth/register`, {
+  const firstReg = await fetch(`${base}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'ws', password: 'password123' }),
+  });
+  assert(firstReg.status === 201, 'Zero-env first-time setup allows creating initial owner (201)');
+
+  const secondReg = await fetch(`${base}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'hijacker', password: 'password123' }),
   });
-  assert(reg.status === 403, 'Anti-hijack: unconfigured instance rejects public registration (403)');
+  assert(secondReg.status === 403, 'Single-owner lock: subsequent public registration rejected (403)');
 
   const exitCode = await stopServer(child);
   assert(exitCode === 0, 'SIGTERM exits cleanly with code 0');

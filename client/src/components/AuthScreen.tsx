@@ -35,13 +35,19 @@ export function AuthScreen({ onAuthed }: Props) {
       .getAuthConfig()
       .then((cfg) => {
         setAuthConfig(cfg);
-        if (!cfg.registrationOpen) setMode('login');
+        if (cfg.firstTimeSetup) {
+          setMode('register');
+          setUsername((prev) => prev || cfg.defaultUsername || 'ws');
+        } else if (!cfg.registrationOpen) {
+          setMode('login');
+        }
       })
       .catch(() => {});
   }, []);
 
   const registrationOpen = authConfig ? authConfig.registrationOpen : false;
   const setupRequired = Boolean(authConfig?.setupRequired);
+  const firstTimeSetup = Boolean(authConfig?.firstTimeSetup);
 
   const handleSendOtp = async () => {
     if (!username.trim()) {
@@ -70,7 +76,12 @@ export function AuthScreen({ onAuthed }: Props) {
         setError('兩次輸入的新密碼不一致');
         return;
       }
-      setLoading(true);
+      if (mode === 'register' && password !== confirmPassword) {
+      setError('兩次輸入的密碼不一致');
+      return;
+    }
+
+    setLoading(true);
       try {
         const user = await api.resetPasswordWithOtp({
           username: username.trim(),
@@ -83,6 +94,11 @@ export function AuthScreen({ onAuthed }: Props) {
       } finally {
         setLoading(false);
       }
+      return;
+    }
+
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('兩次輸入的密碼不一致');
       return;
     }
 
@@ -146,6 +162,28 @@ export function AuthScreen({ onAuthed }: Props) {
             </div>
             <div>儲存並重新部署容器後，即可在此直接登入。</div>
           </div>
+        ) : firstTimeSetup ? (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 8,
+              fontSize: 13,
+              color: '#1e40af',
+              background: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: 10,
+              padding: '10px 12px',
+              lineHeight: 1.5,
+            }}
+          >
+            <ShieldCheck size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>歡迎首次啟用 WhatSchedule！</strong>
+              <br />
+              請先設定您的登入密碼（預設帳號為 <code>{authConfig?.defaultUsername || 'ws'}</code>），完成後系統將自動鎖定公開註冊。
+            </div>
+          </div>
         ) : registrationOpen ? (
           <div className="auth-tabs">
             <button
@@ -207,7 +245,7 @@ export function AuthScreen({ onAuthed }: Props) {
             />
           </div>
 
-          {mode === 'register' && (
+          {mode === 'register' && !firstTimeSetup && (
             <div className="field">
               <label>顯示名稱（選填）</label>
               <input
@@ -298,17 +336,17 @@ export function AuthScreen({ onAuthed }: Props) {
             />
           </div>
 
-          {mode === 'forgot' && (
+          {(mode === 'forgot' || mode === 'register') && (
             <div className="field">
               <label>
                 <Lock size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-                再次輸入新密碼
+                {mode === 'forgot' ? '再次輸入新密碼' : '再次輸入密碼'}
               </label>
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="請再次輸入新密碼"
+                placeholder={mode === 'forgot' ? '請再次輸入新密碼' : '請再次輸入密碼'}
                 autoComplete="new-password"
                 required
               />
@@ -319,7 +357,11 @@ export function AuthScreen({ onAuthed }: Props) {
             type="submit"
             className="btn btn-primary"
             style={{ width: '100%', padding: 10 }}
-            disabled={loading || (mode === 'forgot' && (otp.length !== 6 || password.length < 8 || password !== confirmPassword))}
+            disabled={
+              loading ||
+              (mode === 'forgot' && (otp.length !== 6 || password.length < 8 || password !== confirmPassword)) ||
+              (mode === 'register' && (password.length < 8 || password !== confirmPassword))
+            }
           >
             {loading
               ? '處理中...'
@@ -327,7 +369,9 @@ export function AuthScreen({ onAuthed }: Props) {
                 ? '登入'
                 : mode === 'forgot'
                   ? '重設密碼並登入'
-                  : '建立擁有者並登入'}
+                  : firstTimeSetup
+                    ? '設定密碼並開始使用'
+                    : '建立帳號並登入'}
           </button>
 
           {mode === 'login' && (

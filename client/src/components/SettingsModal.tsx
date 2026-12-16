@@ -30,6 +30,22 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
+const TIMEZONE_OPTIONS = [
+  { value: 'Asia/Hong_Kong', label: '香港 (Asia/Hong_Kong, UTC+8)' },
+  { value: 'Asia/Taipei', label: '台北 (Asia/Taipei, UTC+8)' },
+  { value: 'Asia/Macau', label: '澳門 (Asia/Macau, UTC+8)' },
+  { value: 'Asia/Singapore', label: '新加坡 (Asia/Singapore, UTC+8)' },
+  { value: 'Asia/Shanghai', label: '上海／北京 (Asia/Shanghai, UTC+8)' },
+  { value: 'Asia/Tokyo', label: '東京 (Asia/Tokyo, UTC+9)' },
+  { value: 'Asia/Seoul', label: '首爾 (Asia/Seoul, UTC+9)' },
+  { value: 'Australia/Sydney', label: '雪梨 (Australia/Sydney)' },
+  { value: 'Europe/London', label: '倫敦 (Europe/London)' },
+  { value: 'America/New_York', label: '紐約 (America/New_York)' },
+  { value: 'America/Los_Angeles', label: '洛杉磯 (America/Los_Angeles)' },
+  { value: 'America/Vancouver', label: '溫哥華 (America/Vancouver)' },
+  { value: 'America/Toronto', label: '多倫多 (America/Toronto)' },
+];
+
 export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   const isLegacyNonOpenRouter =
     settings.aiProvider === 'gemini' ||
@@ -565,12 +581,19 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
             <div className="field-row">
               <div className="field">
                 <label>時區</label>
-                <input
-                  type="text"
-                  value={form.timezone}
+                <select
+                  value={form.timezone || 'Asia/Hong_Kong'}
                   onChange={(e) => setForm({ ...form, timezone: e.target.value })}
-                  placeholder="Asia/Hong_Kong 或 Asia/Taipei"
-                />
+                >
+                  {!TIMEZONE_OPTIONS.some((o) => o.value === form.timezone) && form.timezone && (
+                    <option value={form.timezone}>{form.timezone}</option>
+                  )}
+                  {TIMEZONE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="field">
                 <label>預設 WhatsApp 提醒</label>
@@ -908,6 +931,22 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
 
             {section === 'notify' && (
               <>
+            <div className="field">
+              <label>時區</label>
+              <select
+                value={form.timezone || 'Asia/Hong_Kong'}
+                onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+              >
+                {!TIMEZONE_OPTIONS.some((o) => o.value === form.timezone) && form.timezone && (
+                  <option value={form.timezone}>{form.timezone}</option>
+                )}
+                {TIMEZONE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

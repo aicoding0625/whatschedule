@@ -50,6 +50,8 @@ export interface AuthConfig {
   registrationOpen: boolean;
   requiresSetupCode: boolean;
   setupRequired?: boolean;
+  firstTimeSetup?: boolean;
+  defaultUsername?: string;
   version: string;
 }
 

@@ -335,7 +335,7 @@ export function App() {
               <div>
                 • 夜間預告（明天至週日＋待辦）：<code>{settings?.dailyTomorrowTimes || '23:00'}</code>
               </div>
-              <div>• 時區：<code>{settings?.timezone || 'Asia/Taipei'}</code></div>
+              <div>• 時區：<code>{settings?.timezone || 'Asia/Hong_Kong'}</code></div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', alignItems: 'center', marginTop: 'auto' }}>
               <button className="btn btn-sm" style={{ whiteSpace: 'nowrap' }} onClick={() => setSettingsSection('notify')}>

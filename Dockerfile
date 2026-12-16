@@ -29,7 +29,7 @@ ENV NODE_ENV=production \
     PORT=3001 \
     WHATSCHEDULE_DATA_DIR=/app/data \
     SINGLE_OWNER_MODE=true \
-    TIMEZONE=Asia/Taipei
+    TIMEZONE=Asia/Hong_Kong
 
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules
