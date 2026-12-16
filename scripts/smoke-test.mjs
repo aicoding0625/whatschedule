@@ -429,6 +429,8 @@ try {
 set -euo pipefail
 CMD="$1 $2 $3"
 case "$CMD" in
+  "config get-value project") echo "mock-project-123"; exit 0 ;;
+  "services enable compute.googleapis.com") exit 0 ;;
   "compute firewall-rules describe") exit 0 ;;
   "compute instances describe")
     if [ -f "${stateFile}" ]; then

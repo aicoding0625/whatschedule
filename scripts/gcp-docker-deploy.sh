@@ -17,6 +17,26 @@ main() {
   echo "🚀 WhatSchedule — Google Cloud 免費機 (e2-micro + Docker) 一鍵部署"
   echo ""
 
+  local PROJECT_ID
+  PROJECT_ID="$(gcloud config get-value project 2>/dev/null || true)"
+  if [ -z "${PROJECT_ID}" ] || [ "${PROJECT_ID}" = "(unset)" ]; then
+    PROJECT_ID="$(gcloud projects list --format='value(projectId)' --limit=1 2>/dev/null || true)"
+    if [ -z "${PROJECT_ID}" ]; then
+      echo "❌ 目前 Google Cloud 帳號下沒有任何專案，請先前往 https://console.cloud.google.com 建立一個專案並啟用帳單後再重跑。"
+      exit 1
+    fi
+    echo "ℹ️  自動選擇 Google Cloud 專案：${PROJECT_ID}"
+    gcloud config set project "${PROJECT_ID}" --quiet
+  else
+    echo "ℹ️  使用 Google Cloud 專案：${PROJECT_ID}"
+  fi
+
+  echo "⚙️  確認 Compute Engine API 已啟用..."
+  if ! gcloud services enable compute.googleapis.com --quiet >/dev/null 2>&1; then
+    echo "❌ 無法啟用 Compute Engine API。請確認專案 ${PROJECT_ID} 已在 Google Cloud Console 連結結帳帳號後再重跑。"
+    exit 1
+  fi
+
   local VM_EXISTS=0
   if gcloud compute instances describe "${VM_NAME}" --zone="${ZONE}" >/dev/null 2>&1; then
     VM_EXISTS=1
