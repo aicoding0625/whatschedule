@@ -593,30 +593,6 @@ export function setRawSettingValue(userId: string, key: string, value: string): 
   ).run(userId, key, value);
 }
 
-export function getOrCreateShortcutToken(userId: string): string {
-  const existing = getRawSettingValue(userId, 'shortcutToken');
-  if (existing && existing.trim().length >= 16) return existing.trim();
-  const token = crypto.randomBytes(20).toString('hex');
-  setRawSettingValue(userId, 'shortcutToken', token);
-  return token;
-}
-
-export function rotateShortcutToken(userId: string): string {
-  const token = crypto.randomBytes(20).toString('hex');
-  setRawSettingValue(userId, 'shortcutToken', token);
-  return token;
-}
-
-export function findUserIdByShortcutToken(token: string): string | null {
-  if (!token || token.trim().length < 16) return null;
-  const row = db
-    .prepare<unknown[], { user_id: string }>(
-      `SELECT user_id FROM user_settings WHERE key = 'shortcutToken' AND value = ?`
-    )
-    .get(token.trim());
-  return row ? row.user_id : null;
-}
-
 export function updateEvent(
   userId: string,
   id: string,
@@ -890,7 +866,6 @@ export function getSettings(userId: string): AppSettings {
     dailyDigestEnabled: saved.dailyDigestEnabled !== 'false',
     dailyTodayTimes: saved.dailyTodayTimes ?? '07:30,11:30,17:30',
     dailyTomorrowTimes: saved.dailyTomorrowTimes ?? '23:00',
-    shortcutToken: getOrCreateShortcutToken(userId),
   };
 }
 

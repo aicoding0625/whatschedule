@@ -105,20 +105,12 @@ try {
   }).then((r) => r.json());
   assert(saved.settings.openaiApiKey === '****9988', 'Settings API masks OpenRouter API key');
 
-  const token = saved.settings.shortcutToken;
-  const qRes = await fetch(`${srv.base}/api/shortcut?token=${encodeURIComponent(token)}`, {
+  const sRes = await fetch(`${srv.base}/api/shortcut`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
   });
-  assert(qRes.status === 401, '/api/shortcut rejects ?token= query param');
-
-  const hRes = await fetch(`${srv.base}/api/shortcut`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Shortcut-Token': token },
-    body: JSON.stringify({}),
-  });
-  assert(hRes.status === 400, '/api/shortcut accepts X-Shortcut-Token header');
+  assert(sRes.status === 404, 'Removed /api/shortcut endpoint returns 404');
 
   // Pairing code auth & E.164 phone validation
   const pairUnauth = await fetch(`${srv.base}/api/whatsapp/pairing-code`, {

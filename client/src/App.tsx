@@ -330,7 +330,7 @@ export function App() {
           <button
             className="btn btn-sm"
             onClick={() => setSettingsSection('account')}
-            title="密碼、備份與捷徑設定"
+            title="修改密碼與資料備份"
           >
             <Settings size={15} /> 其他設定
           </button>

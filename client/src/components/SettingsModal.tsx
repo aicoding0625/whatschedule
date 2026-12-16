@@ -1,4 +1,4 @@
-import { Bell, Check, CheckCircle2, Cloud, Copy, Download, ExternalLink, Lock, RefreshCw, Smartphone, Sparkles, Upload, X, XCircle } from 'lucide-react';
+import { Bell, CheckCircle2, Cloud, Download, ExternalLink, Lock, RefreshCw, Sparkles, Upload, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import {
@@ -80,10 +80,6 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
       active = false;
     };
   }, []);
-  const [copiedShortcutUrl, setCopiedShortcutUrl] = useState(false);
-  const [copiedShortcutToken, setCopiedShortcutToken] = useState(false);
-  const [boardLinkMsg, setBoardLinkMsg] = useState<{ ok: boolean; message: string } | null>(null);
-  const [sendingBoardLink, setSendingBoardLink] = useState(false);
   const [waGroups, setWaGroups] = useState<Array<{ jid: string; subject: string }>>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [groupsErr, setGroupsErr] = useState<string | null>(null);
@@ -217,52 +213,6 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
       waAllowedJids: existing.join(', '),
       waNotifyJid: jid,
     }));
-  };
-
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const shortcutEndpoint = `${origin}/api/shortcut`;
-  const boardUrl = `${origin}/board`;
-
-  const handleSendBoardLink = async () => {
-    setSendingBoardLink(true);
-    setBoardLinkMsg(null);
-    try {
-      await api.sendBoardLinkToWhatsApp();
-      setBoardLinkMsg({ ok: true, message: '已傳送到你的 WhatsApp！長按該訊息即可「釘選置頂」📌' });
-    } catch (err) {
-      setBoardLinkMsg({ ok: false, message: err instanceof Error ? err.message : '傳送失敗' });
-    } finally {
-      setSendingBoardLink(false);
-    }
-  };
-
-  const handleCopyShortcutEndpoint = async () => {
-    try {
-      await navigator.clipboard.writeText(shortcutEndpoint);
-      setCopiedShortcutUrl(true);
-      setTimeout(() => setCopiedShortcutUrl(false), 2000);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleCopyShortcutToken = async () => {
-    try {
-      await navigator.clipboard.writeText(form.shortcutToken || '');
-      setCopiedShortcutToken(true);
-      setTimeout(() => setCopiedShortcutToken(false), 2000);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handleRotateShortcutToken = async () => {
-    try {
-      const nextToken = await api.rotateShortcutToken();
-      setForm((prev) => ({ ...prev, shortcutToken: nextToken }));
-    } catch {
-      // ignore
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1114,32 +1064,6 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                   {backupMsg.message}
                 </div>
               )}
-            </div>
-
-            <div className="field" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Smartphone size={15} color="#7c3aed" />
-                iPhone 捷徑截圖加行程（選配）
-              </label>
-              <div className="code-box">
-                <code>{shortcutEndpoint}</code>
-                <button type="button" className="btn btn-sm" onClick={handleCopyShortcutEndpoint}>
-                  {copiedShortcutUrl ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedShortcutUrl ? '已複製' : '複製端點'}
-                </button>
-              </div>
-              <div className="code-box" style={{ marginTop: 4 }}>
-                <code>X-Shortcut-Token: {form.shortcutToken || '(儲存後產生)'}</code>
-                <button type="button" className="btn btn-sm" onClick={handleCopyShortcutToken}>
-                  {copiedShortcutToken ? <Check size={14} /> : <Copy size={14} />}
-                  {copiedShortcutToken ? '已複製' : '複製 Token'}
-                </button>
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-sm" onClick={handleRotateShortcutToken}>
-                  <RefreshCw size={13} /> 輪換 Token
-                </button>
-              </div>
             </div>
               </>
             )}

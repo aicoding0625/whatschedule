@@ -110,7 +110,6 @@ export interface AppSettings {
   dailyDigestEnabled: boolean;
   dailyTodayTimes: string;
   dailyTomorrowTimes: string;
-  shortcutToken: string;
 }
 
 export interface MaskedAppSettings extends AppSettings {

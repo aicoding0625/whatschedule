@@ -31,7 +31,6 @@ import {
   deleteSession,
   deleteTodo,
   ensureOwnerFromEnv,
-  findUserIdByShortcutToken,
   getDataDir,
   getDbPath,
   getEventById,
@@ -43,7 +42,6 @@ import {
   listRecentMessages,
   listTodos,
   logMessage,
-  rotateShortcutToken,
   setRawSettingValue,
   updateEvent,
   updateSettings,
@@ -441,11 +439,6 @@ app.put('/api/settings', requireAuth, (req: AuthedRequest, res) => {
   res.json({ settings: getMaskedSettings(req.user!.id) });
 });
 
-app.post('/api/settings/rotate-shortcut-token', requireAuth, (req: AuthedRequest, res) => {
-  const token = rotateShortcutToken(req.user!.id);
-  res.json({ shortcutToken: token });
-});
-
 app.post('/api/board/send-link', requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.user!.id;
   const origin = resolveCanonicalBaseUrl(userId);
@@ -768,98 +761,6 @@ app.post(
     }
   }
 );
-
-// --- iPhone Shortcuts Direct Ingest Endpoint (Header-only token auth) ---
-app.post('/api/shortcut', async (req, res) => {
-  const headerToken =
-    typeof req.headers['x-shortcut-token'] === 'string' ? req.headers['x-shortcut-token'] : '';
-  const authHeader =
-    typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')
-      ? req.headers.authorization.slice(7).trim()
-      : '';
-  const allowQuery = process.env.ALLOW_QUERY_SHORTCUT_TOKEN === 'true';
-  const queryToken = typeof req.query.token === 'string' ? req.query.token : '';
-
-  if (!headerToken && !authHeader && queryToken && !allowQuery) {
-    res.status(401).json({
-      ok: false,
-      reply:
-        '❌ 為保護安全，已停用網址 ?token= 驗證。請在 iPhone 捷徑改用標頭 X-Shortcut-Token，並於設定頁輪換新的 Token。',
-    });
-    return;
-  }
-
-  const token = (headerToken || authHeader || (allowQuery ? queryToken : '')).trim();
-
-  const userId = findUserIdByShortcutToken(token);
-  if (!userId) {
-    res.status(401).json({
-      ok: false,
-      reply: '❌ Token 無效，請確認 iPhone 捷徑標頭 X-Shortcut-Token 是否正確',
-    });
-    return;
-  }
-
-  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  let rawBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
-  let imageMimeType =
-    typeof req.body?.imageMimeType === 'string' && req.body.imageMimeType.trim()
-      ? req.body.imageMimeType.trim()
-      : 'image/jpeg';
-
-  // Handle data URLs and strip line breaks added by iOS Shortcuts Base64 Encode
-  const dataUrlMatch = rawBase64.match(/^data:([^;]+);base64,([\s\S]+)$/);
-  if (dataUrlMatch) {
-    imageMimeType = dataUrlMatch[1];
-    rawBase64 = dataUrlMatch[2];
-  }
-  const cleanBase64 = rawBase64.replace(/\s+/g, '');
-
-  if (!text && !cleanBase64) {
-    res.status(400).json({ ok: false, reply: '⚠️ 未收到圖片或文字，請確認捷徑已傳入 imageBase64 或 text' });
-    return;
-  }
-
-  const imageInput = cleanBase64 ? { base64: cleanBase64, mimeType: imageMimeType } : undefined;
-  const logDisplayText = imageInput
-    ? text
-      ? `📱 [iPhone捷徑截圖] ${text}`
-      : '📱 [iPhone捷徑截圖]'
-    : `📱 [iPhone捷徑] ${text}`;
-
-  const inLog = logMessage(userId, {
-    channel: 'simulator',
-    senderJid: 'iphone-shortcut',
-    direction: 'in',
-    text: logDisplayText,
-  });
-  broadcastSse(userId, 'new_message', inLog);
-
-  const result = await processAssistantMessage(userId, text, 'simulator', imageInput);
-
-  const outLog = logMessage(userId, {
-    channel: 'simulator',
-    senderJid: 'iphone-shortcut',
-    direction: 'out',
-    text: result.reply,
-  });
-  broadcastSse(userId, 'new_message', outLog);
-
-  if (result.mutated) {
-    broadcastSse(userId, 'events_updated', { ts: Date.now() });
-    const session = whatsappPool.getSession(userId);
-    if (session.getStatus().state === 'connected') {
-      session.sendToSelf(`📱 [iPhone 截圖排程]\n${result.reply}`).catch(() => {});
-    }
-  }
-
-  res.json({
-    ok: true,
-    reply: result.reply,
-    mutated: result.mutated,
-    actions: result.actions,
-  });
-});
 
 app.post('/api/settings/test-ai', requireAuth, async (req: AuthedRequest, res) => {
   const saved = getSettings(req.user!.id);

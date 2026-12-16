@@ -74,7 +74,6 @@ export interface AppSettings {
   dailyDigestEnabled: boolean;
   dailyTodayTimes: string;
   dailyTomorrowTimes: string;
-  shortcutToken: string;
   hasGeminiApiKey?: boolean;
   hasOpenaiApiKey?: boolean;
   hasIcloudAppPassword?: boolean;

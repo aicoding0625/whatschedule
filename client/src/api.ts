@@ -102,10 +102,6 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }).then((r) => r.settings),
-  rotateShortcutToken: () =>
-    request<{ shortcutToken: string }>('/api/settings/rotate-shortcut-token', {
-      method: 'POST',
-    }).then((r) => r.shortcutToken),
   sendBoardLinkToWhatsApp: () =>
     request<{ ok: boolean; boardUrl?: string }>('/api/board/send-link', {
       method: 'POST',
