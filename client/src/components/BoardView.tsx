@@ -48,6 +48,57 @@ function formatTime(iso: string): string {
   });
 }
 
+function getEventDayKeys(ev: CalendarEvent): string[] {
+  const s = new Date(ev.startTime);
+  const e = new Date(ev.endTime);
+  if (Number.isNaN(s.getTime())) return [];
+  const startDay = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  let effectiveEnd = Number.isNaN(e.getTime()) || e.getTime() < s.getTime() ? s : e;
+  if (
+    effectiveEnd.getTime() > s.getTime() &&
+    effectiveEnd.getHours() === 0 &&
+    effectiveEnd.getMinutes() === 0 &&
+    effectiveEnd.getSeconds() === 0 &&
+    effectiveEnd.getMilliseconds() === 0
+  ) {
+    effectiveEnd = new Date(effectiveEnd.getTime() - 1);
+  }
+  const endDay = new Date(
+    effectiveEnd.getFullYear(),
+    effectiveEnd.getMonth(),
+    effectiveEnd.getDate()
+  );
+  const keys: string[] = [];
+  const cur = new Date(startDay);
+  for (let i = 0; i < 62 && cur.getTime() <= endDay.getTime(); i++) {
+    keys.push(toDayKey(cur));
+    cur.setDate(cur.getDate() + 1);
+  }
+  return keys;
+}
+
+function formatDayKeyHeading(dayKey: string): string {
+  const [y, m, d] = dayKey.split('-').map(Number);
+  return formatDayHeading(new Date(y, m - 1, d, 12, 0, 0).toISOString());
+}
+
+function formatEventTimeLabel(ev: CalendarEvent): string {
+  const keys = getEventDayKeys(ev);
+  const isMultiDay = keys.length > 1;
+  if (ev.allDay) {
+    if (!isMultiDay) return '全天';
+    return `${keys[0].slice(5).replace('-', '/')} – ${keys[keys.length - 1].slice(5).replace('-', '/')}（跨日全天）`;
+  }
+  if (!isMultiDay) {
+    return `${formatTime(ev.startTime)} – ${formatTime(ev.endTime)}`;
+  }
+  const s = new Date(ev.startTime);
+  const e = new Date(ev.endTime);
+  const sMd = `${String(s.getMonth() + 1).padStart(2, '0')}/${String(s.getDate()).padStart(2, '0')}`;
+  const eMd = `${String(e.getMonth() + 1).padStart(2, '0')}/${String(e.getDate()).padStart(2, '0')}`;
+  return `${sMd} ${formatTime(ev.startTime)} – ${eMd} ${formatTime(ev.endTime)}`;
+}
+
 export function BoardView() {
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,10 +134,11 @@ export function BoardView() {
     const map = new Map<string, CalendarEvent[]>();
     if (!data) return map;
     for (const ev of data.events) {
-      const key = toDayKey(new Date(ev.startTime));
-      const list = map.get(key) ?? [];
-      list.push(ev);
-      map.set(key, list);
+      for (const key of getEventDayKeys(ev)) {
+        const list = map.get(key) ?? [];
+        list.push(ev);
+        map.set(key, list);
+      }
     }
     return map;
   }, [data]);
@@ -114,7 +166,7 @@ export function BoardView() {
     if (selectedDayKey) {
       const items = eventsByDay.get(selectedDayKey) ?? [];
       if (items.length === 0) return [];
-      return [{ heading: formatDayHeading(items[0].startTime), items }];
+      return [{ heading: formatDayKeyHeading(selectedDayKey), items }];
     }
 
     const startOfToday = new Date();
@@ -124,16 +176,22 @@ export function BoardView() {
     );
     const map = new Map<string, { heading: string; items: CalendarEvent[] }>();
     for (const ev of upcoming) {
-      const key = toDayKey(new Date(ev.startTime));
-      let g = map.get(key);
-      if (!g) {
-        g = { heading: formatDayHeading(ev.startTime), items: [] };
-        map.set(key, g);
+      for (const key of getEventDayKeys(ev)) {
+        if (key < todayKey) continue;
+        let g = map.get(key);
+        if (!g) {
+          g = { heading: formatDayKeyHeading(key), items: [] };
+          map.set(key, g);
+        }
+        if (!g.items.some((x) => x.id === ev.id)) {
+          g.items.push(ev);
+        }
       }
-      g.items.push(ev);
     }
-    return Array.from(map.values());
-  }, [data, selectedDayKey, eventsByDay]);
+    return Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, g]) => g);
+  }, [data, selectedDayKey, eventsByDay, todayKey]);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -376,10 +434,7 @@ export function BoardView() {
                           </div>
                           <div className="board-event-meta">
                             <span>
-                              <Clock size={13} />{' '}
-                              {ev.allDay
-                                ? '全天'
-                                : `${formatTime(ev.startTime)} – ${formatTime(ev.endTime)}`}
+                              <Clock size={13} /> {formatEventTimeLabel(ev)}
                             </span>
                             {ev.location && (
                               <span>
