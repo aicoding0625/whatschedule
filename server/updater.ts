@@ -154,11 +154,12 @@ export function triggerSelfUpdate(onRestartReady: () => void): { started: boolea
       const srcDir = path.join(tmpDir, extracted);
       const buildEnv = {
         ...process.env,
+        NODE_ENV: 'development',
         NODE_OPTIONS: '--max-old-space-size=768',
       };
 
       console.log('[Updater] 安裝建置依賴並編譯前後端...');
-      await execFileAsync('npm', ['ci'], { cwd: srcDir, env: buildEnv, timeout: 240_000 });
+      await execFileAsync('npm', ['ci', '--include=dev'], { cwd: srcDir, env: buildEnv, timeout: 240_000 });
       await execFileAsync('npm', ['run', 'build:client'], { cwd: srcDir, env: buildEnv, timeout: 180_000 });
       await execFileAsync('npm', ['run', 'build:server'], { cwd: srcDir, env: buildEnv, timeout: 120_000 });
 
