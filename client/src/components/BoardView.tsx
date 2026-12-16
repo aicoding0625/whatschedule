@@ -234,30 +234,31 @@ export function BoardView() {
     <div className="board-shell">
       <header className="board-topbar">
         <div className="board-brand">
-          <a
-            href="/"
-            className="btn btn-sm"
-            style={{ flexShrink: 0, textDecoration: 'none', padding: '6px 10px' }}
-            title="回到設定頁"
-            aria-label="回到設定頁"
-          >
-            <Settings size={15} />
-            設定
-          </a>
           <div className="brand-icon" style={{ width: 32, height: 32, flexShrink: 0 }}>
             <CalendarDays size={18} />
           </div>
           <span className="board-brand-title">{data.displayName} 的行程與待辦</span>
         </div>
-        <button
-          className="btn btn-sm"
-          style={{ flexShrink: 0 }}
-          onClick={handleSync}
-          disabled={syncing}
-        >
-          <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-          {syncing ? '同步中' : '同步'}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <a
+            href="/"
+            className="btn btn-sm"
+            style={{ textDecoration: 'none' }}
+            title="回到設定頁"
+            aria-label="回到設定頁"
+          >
+            <Settings size={14} />
+            設定
+          </a>
+          <button
+            className="btn btn-sm"
+            onClick={handleSync}
+            disabled={syncing}
+          >
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            {syncing ? '同步中' : '同步'}
+          </button>
+        </div>
       </header>
 
       <main className="board-container">
