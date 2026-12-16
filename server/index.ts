@@ -158,29 +158,7 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// --- Self-host Installer Assets (public, zero user data) ---
-function serveInstallScript(filename: string) {
-  return (req: express.Request, res: express.Response) => {
-    const scriptPath = path.resolve(process.cwd(), 'scripts', filename);
-    if (!fs.existsSync(scriptPath)) {
-      res.status(404).send(`# ${filename} not found\n`);
-      return;
-    }
-    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
-    const host = req.headers['x-forwarded-host'] || req.get('host') || 'wtscheduler.aicoding0625.com';
-    const origin = `${proto}://${host}`;
-    const content = fs
-      .readFileSync(scriptPath, 'utf8')
-      .replace(/https:\/\/wtscheduler\.aicoding0625\.com/g, origin);
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.send(content);
-  };
-}
-
-app.get('/install/gcp-deploy.sh', serveInstallScript('gcp-deploy.sh'));
-app.get('/install/oci-deploy.sh', serveInstallScript('oci-deploy.sh'));
-app.get('/install/vm-setup.sh', serveInstallScript('vm-setup.sh'));
-
+// --- Legacy Installer Bundle (paused) ---
 app.get(['/install/wtscheduler-bundle.tar.gz', '/install/whatschedule-bundle.tar.gz'], (_req, res) => {
   // Only serve an explicitly built legacy-compatible hotfix bundle (never the breaking v2 bundle)
   const hotfixPath = path.resolve(process.cwd(), 'dist', 'install', 'gcp-hotfix-bundle.tar.gz');
@@ -1065,7 +1043,7 @@ app.post('/api/whatsapp/logout', requireAuth, async (req: AuthedRequest, res) =>
 app.post('/api/whatsapp/test', requireAuth, async (req: AuthedRequest, res) => {
   const session = whatsappPool.getSession(req.user!.id);
   const ok = await session.sendToSelf(
-    '👋 Whatschedule 測試訊息：你的 WhatsApp 個人行事曆已連線成功！直接在此聊天室打字就能安排或查詢行程。'
+    '👋 WhatSchedule 測試訊息：你的 WhatsApp 個人行事曆已連線成功！直接在此聊天室打字就能安排或查詢行程。'
   );
   if (!ok) {
     res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線，無法發送測試訊息' });
@@ -1155,7 +1133,7 @@ const clientDistDir = path.resolve(process.cwd(), 'dist', 'client');
 if (fs.existsSync(clientDistDir)) {
   app.use(express.static(clientDistDir));
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api/')) return next();
+    if (req.path.startsWith('/api/') || req.path.startsWith('/install/')) return next();
     res.sendFile(path.join(clientDistDir, 'index.html'));
   });
 }
@@ -1164,7 +1142,7 @@ ensureOwnerFromEnv();
 
 const server = app.listen(PORT, () => {
   console.log(
-    `\n🚀 Whatschedule v${APP_VERSION} (${SINGLE_OWNER_MODE ? 'Single-Owner' : 'Multi-User'}) 後端已啟動：http://localhost:${PORT}`
+    `\n🚀 WhatSchedule v${APP_VERSION} (${SINGLE_OWNER_MODE ? 'Single-Owner' : 'Multi-User'}) 後端已啟動：http://localhost:${PORT}`
   );
   startReminderScheduler();
   whatsappPool.autoConnectSavedSessions();

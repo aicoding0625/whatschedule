@@ -56,6 +56,11 @@ try {
   const bRes = await fetch(`${base}/install/whatschedule-bundle.tar.gz`);
   assert(bRes.status === 404, 'Legacy bundle download route returns 404');
 
+  for (const legacyScript of ['gcp-deploy.sh', 'oci-deploy.sh', 'vm-setup.sh']) {
+    const sRes = await fetch(`${base}/install/${legacyScript}`);
+    assert(sRes.status === 404, `Removed legacy installer /install/${legacyScript} returns 404`);
+  }
+
   const cfg = await fetch(`${base}/api/auth/config`).then((r) => r.json());
   assert(
     cfg.setupRequired === true && cfg.registrationOpen === false,
@@ -148,10 +153,140 @@ try {
   const oldMe = await fetch(`${srv.base}/api/auth/me`, { headers: { Cookie: cookie1 } });
   assert(oldMe.status === 401, 'Old session invalidated after change-password');
 
-  // WAL-safe backup export
+  // WAL-safe backup export -> mutate data -> restore & verify recovery
+  const evCreate = await fetch(`${srv.base}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie2 },
+    body: JSON.stringify({
+      title: 'Backup Target Event',
+      startTime: '2026-12-20T10:00:00+08:00',
+      endTime: '2026-12-20T11:00:00+08:00',
+    }),
+  }).then((r) => r.json());
+  assert(Boolean(evCreate.event?.id), 'Create event before backup export succeeds');
+
+  const todoCreate = await fetch(`${srv.base}/api/todos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie2 },
+    body: JSON.stringify({ title: 'Backup Target Todo', priority: 'high' }),
+  }).then((r) => r.json());
+  assert(Boolean(todoCreate.todo?.id), 'Create todo before backup export succeeds');
+
   const exp = await fetch(`${srv.base}/api/backup/export`, { headers: { Cookie: cookie2 } });
   const expBuf = Buffer.from(await exp.arrayBuffer());
   assert(exp.status === 200 && expBuf.length > 100, 'WAL-safe backup export returns .tar.gz');
+
+  // Mutate data after export (delete original event + add extra event)
+  const delBeforeRestore = await fetch(`${srv.base}/api/events/${evCreate.event.id}`, {
+    method: 'DELETE',
+    headers: { Cookie: cookie2 },
+  });
+  assert(delBeforeRestore.status === 200, 'Delete event after export succeeds');
+  await fetch(`${srv.base}/api/events`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie2 },
+    body: JSON.stringify({
+      title: 'Post-Export Polluted Event',
+      startTime: '2026-12-21T10:00:00+08:00',
+      endTime: '2026-12-21T11:00:00+08:00',
+    }),
+  });
+
+  // Restore exported backup (server clears sessions and exits with code 1 to trigger restart)
+  const exitAfterImport = new Promise((resolve) => srv.child.once('exit', (code) => resolve(code)));
+  const impRes = await fetch(`${srv.base}/api/backup/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/gzip', Cookie: cookie2 },
+    body: expBuf,
+  });
+  assert(impRes.status === 200, 'Backup import accepts valid exported .tar.gz (200)');
+  const impExitCode = await exitAfterImport;
+  assert(impExitCode === 1, 'Server exits cleanly with code 1 after successful backup import');
+
+  // Restart server and verify original data restored & polluted data gone
+  srv = await startServer(3472, dir2, {
+    OWNER_USERNAME: 'owner',
+    OWNER_PASSWORD: SPECIAL_PWD,
+    RESET_OWNER_PASSWORD: '',
+  });
+  const loginAfterRestore = await fetch(`${srv.base}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'owner', password: 'changedpassword2' }),
+  });
+  const cookieRestored = loginAfterRestore.headers.get('set-cookie')?.split(';')[0] || '';
+  assert(loginAfterRestore.status === 200, 'Login succeeds after backup restore');
+
+  const eventsAfterRestore = await fetch(
+    `${srv.base}/api/events?start=2026-12-01T00:00:00Z&end=2026-12-31T23:59:59Z`,
+    { headers: { Cookie: cookieRestored } }
+  ).then((r) => r.json());
+  const eventTitles = (eventsAfterRestore.events || []).map((e) => e.title);
+  assert(
+    eventTitles.includes('Backup Target Event') && !eventTitles.includes('Post-Export Polluted Event'),
+    'Backup restore recovers pre-export event and removes post-export mutation'
+  );
+
+  const todosAfterRestore = await fetch(`${srv.base}/api/todos`, {
+    headers: { Cookie: cookieRestored },
+  }).then((r) => r.json());
+  assert(
+    (todosAfterRestore.todos || []).some((t) => t.title === 'Backup Target Todo'),
+    'Backup restore recovers pre-export todo'
+  );
+
+  // Test legacy wtscheduler.db compatibility via scripts/backup-data.mjs + direct wtscheduler.db archive import
+  const legacyWorkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-legacy-mig-'));
+  try {
+    const legacySrcDir = path.join(legacyWorkDir, 'legacy-data');
+    fs.mkdirSync(legacySrcDir, { recursive: true });
+    execFileSync('tar', ['-xzf', '-', '-C', legacySrcDir], { input: expBuf });
+    fs.renameSync(path.join(legacySrcDir, 'whatschedule.db'), path.join(legacySrcDir, 'wtscheduler.db'));
+
+    const cliOutTar = path.join(legacyWorkDir, 'cli-legacy-backup.tar.gz');
+    execFileSync('node', ['scripts/backup-data.mjs', legacySrcDir, cliOutTar], { stdio: 'pipe' });
+    const stat = fs.statSync(cliOutTar);
+    assert(
+      (stat.mode & 0o777) === 0o600,
+      'scripts/backup-data.mjs reads legacy wtscheduler.db and writes 0600 .tar.gz'
+    );
+
+    // Also verify direct import of an archive containing legacy wtscheduler.db filename
+    const rawLegacyTar = path.join(legacyWorkDir, 'raw-legacy.tar.gz');
+    execFileSync('tar', ['-czf', rawLegacyTar, '-C', legacySrcDir, 'wtscheduler.db']);
+    const exitLegacyImport = new Promise((resolve) => srv.child.once('exit', (code) => resolve(code)));
+    const legImpRes = await fetch(`${srv.base}/api/backup/import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/gzip', Cookie: cookieRestored },
+      body: fs.readFileSync(rawLegacyTar),
+    });
+    assert(legImpRes.status === 200, 'Backup import accepts legacy wtscheduler.db archive (200)');
+    await exitLegacyImport;
+
+    srv = await startServer(3472, dir2, {
+      OWNER_USERNAME: 'owner',
+      OWNER_PASSWORD: SPECIAL_PWD,
+      RESET_OWNER_PASSWORD: '',
+    });
+    const loginAfterLegacy = await fetch(`${srv.base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'owner', password: 'changedpassword2' }),
+    });
+    const cookieLegacy = loginAfterLegacy.headers.get('set-cookie')?.split(';')[0] || '';
+    const eventsAfterLegacy = await fetch(
+      `${srv.base}/api/events?start=2026-12-01T00:00:00Z&end=2026-12-31T23:59:59Z`,
+      { headers: { Cookie: cookieLegacy } }
+    ).then((r) => r.json());
+    assert(
+      (eventsAfterLegacy.events || []).some((e) => e.title === 'Backup Target Event'),
+      'Legacy wtscheduler.db restore recovers events into whatschedule.db'
+    );
+    // Keep cookie2 pointing to active valid session for subsequent rejection tests
+    var activeCookie = cookieLegacy;
+  } finally {
+    fs.rmSync(legacyWorkDir, { recursive: true, force: true });
+  }
 
   // Reject symlink inside wa-auth/ (Anti-Symlink Zip Slip)
   const symDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-sym-'));
@@ -162,7 +297,7 @@ try {
     execFileSync('tar', ['-czf', symTar, '-C', symDir, 'wa-auth']);
     const symRes = await fetch(`${srv.base}/api/backup/import`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/gzip', Cookie: cookie2 },
+      headers: { 'Content-Type': 'application/gzip', Cookie: activeCookie },
       body: fs.readFileSync(symTar),
     });
     assert(symRes.status === 400, 'Backup import rejects symlink inside wa-auth/ (400)');
@@ -178,7 +313,7 @@ try {
     execFileSync('tar', ['-czf', badTar, '-C', badDbDir, 'whatschedule.db']);
     const badRes = await fetch(`${srv.base}/api/backup/import`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/gzip', Cookie: cookie2 },
+      headers: { 'Content-Type': 'application/gzip', Cookie: activeCookie },
       body: fs.readFileSync(badTar),
     });
     assert(badRes.status === 400, 'Backup import rejects corrupted whatschedule.db (400)');
@@ -193,7 +328,7 @@ try {
     OWNER_USERNAME: 'owner',
     RESET_OWNER_PASSWORD: 'resetpassword3',
   });
-  const afterResetOld = await fetch(`${srv.base}/api/auth/me`, { headers: { Cookie: cookie2 } });
+  const afterResetOld = await fetch(`${srv.base}/api/auth/me`, { headers: { Cookie: activeCookie } });
   assert(afterResetOld.status === 401, 'RESET_OWNER_PASSWORD invalidates prior sessions');
   const loginReset = await fetch(`${srv.base}/api/auth/login`, {
     method: 'POST',
@@ -327,6 +462,156 @@ exit 0
   );
 } finally {
   fs.rmSync(mockDir, { recursive: true, force: true });
+}
+
+// 4. Unit tests: Pending destructive action confirmation (confirm / cancel / other-message invalidation)
+//    & Fake-socket WhatsApp pairing code lifecycle (QR rotation preserves code, close invalidates code)
+const unitDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-unit-'));
+try {
+  execFileSync(
+    'node',
+    [
+      '--input-type=module',
+      '-e',
+      `
+import { EventEmitter } from 'node:events';
+import {
+  createEvent,
+  createUser,
+  getEventById,
+  getPendingActions,
+  savePendingActions,
+  closeDatabase,
+} from './dist/server/db.js';
+import { processAssistantMessage } from './dist/server/ai.js';
+import { WhatsAppPool, WhatsAppSession } from './dist/server/whatsapp.js';
+
+const assert = (cond, msg) => {
+  if (!cond) throw new Error('UNIT ASSERTION FAILED: ' + msg);
+  console.log('✅ ' + msg);
+};
+
+// --- Pending confirmation tests ---
+const user = createUser('pendingtester', 'password123', 'Tester');
+const evConfirm = createEvent(user.id, {
+  title: 'Event To Confirm Delete',
+  startTime: '2026-12-22T09:00:00+08:00',
+  endTime: '2026-12-22T10:00:00+08:00',
+});
+const evCancel = createEvent(user.id, {
+  title: 'Event To Cancel Delete',
+  startTime: '2026-12-22T11:00:00+08:00',
+  endTime: '2026-12-22T12:00:00+08:00',
+});
+const evInvalidate = createEvent(user.id, {
+  title: 'Event To Keep On Other Message',
+  startTime: '2026-12-22T13:00:00+08:00',
+  endTime: '2026-12-22T14:00:00+08:00',
+});
+
+// Case 1: "確認" executes pending deletion programmatically without AI
+savePendingActions(
+  user.id,
+  JSON.stringify([{ type: 'delete_event', eventId: evConfirm.id }]),
+  '刪除行程',
+  5 * 60 * 1000
+);
+const rConfirm = await processAssistantMessage(user.id, '確認', 'whatsapp');
+assert(
+  rConfirm.mutated === true && !getEventById(user.id, evConfirm.id) && !getPendingActions(user.id),
+  'Pending action: "確認" executes destructive action and clears pending'
+);
+
+// Case 2: "取消" cancels pending deletion and preserves event
+savePendingActions(
+  user.id,
+  JSON.stringify([{ type: 'delete_event', eventId: evCancel.id }]),
+  '刪除行程',
+  5 * 60 * 1000
+);
+const rCancel = await processAssistantMessage(user.id, '取消', 'whatsapp');
+assert(
+  rCancel.mutated === false && Boolean(getEventById(user.id, evCancel.id)) && !getPendingActions(user.id),
+  'Pending action: "取消" preserves event and clears pending'
+);
+
+// Case 3: Any other message invalidates pending; subsequent "確認" does NOT delete
+savePendingActions(
+  user.id,
+  JSON.stringify([{ type: 'delete_event', eventId: evInvalidate.id }]),
+  '刪除行程',
+  5 * 60 * 1000
+);
+await processAssistantMessage(user.id, '隨便聊一句話', 'whatsapp');
+assert(
+  Boolean(getEventById(user.id, evInvalidate.id)) && !getPendingActions(user.id),
+  'Pending action: unrelated message immediately invalidates pending'
+);
+const rAfterInvalid = await processAssistantMessage(user.id, '確認', 'whatsapp');
+assert(
+  rAfterInvalid.mutated === false && Boolean(getEventById(user.id, evInvalidate.id)),
+  'Pending action: later "確認" after invalidation does not execute old deletion'
+);
+
+// --- Fake-socket WhatsApp pairing code lifecycle tests ---
+const pool = new WhatsAppPool();
+let fakeEv = null;
+const fakeSocketFactory = () => {
+  fakeEv = new EventEmitter();
+  const sock = {
+    ev: fakeEv,
+    requestPairingCode: async () => '12345678',
+    end: () => {},
+  };
+  setTimeout(() => {
+    fakeEv.emit('connection.update', { qr: 'fake-qr-initial-1' });
+  }, 20);
+  return sock;
+};
+
+const session = new WhatsAppSession(user.id, pool, {
+  socketFactory: fakeSocketFactory,
+  skipVersionFetch: true,
+});
+const st1 = await session.requestPairingCode('85291234567');
+assert(
+  st1.state === 'qr' && st1.pairingCode === '1234-5678' && Boolean(st1.qrDataUrl),
+  'Fake-socket pairing: generates formatted 8-digit pairingCode on QR readiness'
+);
+const qr1 = st1.qrDataUrl;
+
+// Emit a second QR rotation and verify pairingCode is preserved
+fakeEv.emit('connection.update', { qr: 'fake-qr-rotated-2' });
+await new Promise((r) => setTimeout(r, 80));
+const st2 = session.getStatus();
+assert(
+  st2.pairingCode === '1234-5678' && st2.qrDataUrl !== qr1,
+  'Fake-socket pairing: subsequent QR rotation preserves active pairingCode'
+);
+
+// Emit unexpected close and verify pairingCode is invalidated
+fakeEv.emit('connection.update', {
+  connection: 'close',
+  lastDisconnect: { error: new Error('socket closed') },
+});
+await new Promise((r) => setTimeout(r, 40));
+const st3 = session.getStatus();
+assert(
+  st3.pairingCode === null && st3.state === 'connecting',
+  'Fake-socket pairing: socket close invalidates active pairingCode'
+);
+
+await session.disconnect();
+closeDatabase();
+`,
+    ],
+    {
+      env: { ...process.env, WHATSCHEDULE_DATA_DIR: unitDir },
+      stdio: 'inherit',
+    }
+  );
+} finally {
+  fs.rmSync(unitDir, { recursive: true, force: true });
 }
 
 console.log('\n🎉 ALL REPRODUCIBLE SMOKE TESTS PASSED!');

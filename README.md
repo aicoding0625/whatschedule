@@ -1,4 +1,4 @@
-# Whatschedule — WhatsApp 個人行事曆助理
+# WhatSchedule — WhatsApp 個人行事曆助理
 
 透過個人 WhatsApp 對話直接用自然口語安排、修改、查詢與刪除行程，並搭配本地 Web 行事曆介面與自動 WhatsApp 提醒。
 

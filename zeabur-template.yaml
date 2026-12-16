@@ -1,4 +1,4 @@
-# Zeabur One-Click Deployment Template for Whatschedule
+# Zeabur One-Click Deployment Template for WhatSchedule
 # Docs: https://zeabur.com/docs/template/template-format
 # Note: Attaching a persistent volume (/app/data) automatically enforces
 # Recreate deployment strategy (stops old container before starting new)
@@ -6,7 +6,7 @@
 apiVersion: zeabur.com/v1
 kind: Template
 metadata:
-  name: Whatschedule
+  name: WhatSchedule
 spec:
   description: 個人專屬 WhatsApp AI 行事曆與待辦助理（自架單一擁有者版，免終端機、自動 HTTPS）
   icon: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/calendar-check.svg
@@ -16,7 +16,7 @@ spec:
     - AI
     - Self-Hosted
   readme: |
-    # Whatschedule 個人專屬 WhatsApp AI 行事曆助理
+    # WhatSchedule 個人專屬 WhatsApp AI 行事曆助理
 
     - **零終端機部署**：填寫下方擁有者密碼即可一鍵部署，自動配發 HTTPS 網址。
     - **100% 資料自持**：SQLite 資料庫與 WhatsApp 登入憑證全部保存在您自己的 `/app/data` 持久卷。
@@ -25,7 +25,7 @@ spec:
     - key: OWNER_USERNAME
       type: STRING
       name: 擁有者登入帳號
-      description: 首次登入 Whatschedule 設定頁用的帳號名稱（預設 owner）
+      description: 首次登入 WhatSchedule 設定頁用的帳號名稱（預設 owner）
       default: owner
     - key: OWNER_PASSWORD
       type: STRING

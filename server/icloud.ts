@@ -88,7 +88,7 @@ function buildVEventIcs(event: CalendarEvent, uid: string): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Whatschedule//WhatsApp Calendar//EN',
+    'PRODID:-//WhatSchedule//WhatsApp Calendar//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${uid}`,

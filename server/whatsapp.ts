@@ -92,6 +92,8 @@ export class WhatsAppSession {
   readonly userId: string;
   private readonly authDir: string;
   private readonly pool: WhatsAppPool;
+  private readonly socketFactory: typeof makeWASocket;
+  private readonly skipVersionFetch: boolean;
   private sock: WASocket | null = null;
   private socketOpenedAt = 0;
   private pairingInFlight = false;
@@ -111,9 +113,15 @@ export class WhatsAppSession {
     lastError: null,
   };
 
-  constructor(userId: string, pool: WhatsAppPool) {
+  constructor(
+    userId: string,
+    pool: WhatsAppPool,
+    options?: { socketFactory?: typeof makeWASocket; skipVersionFetch?: boolean }
+  ) {
     this.userId = userId;
     this.pool = pool;
+    this.socketFactory = options?.socketFactory ?? makeWASocket;
+    this.skipVersionFetch = Boolean(options?.skipVersionFetch);
     this.authDir = path.join(AUTH_ROOT, userId);
   }
 
@@ -168,18 +176,20 @@ export class WhatsAppSession {
     try {
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
       let version: [number, number, number] | undefined;
-      try {
-        const fetched = await fetchLatestBaileysVersion();
-        version = fetched.version;
-      } catch {
-        // Fallback to Baileys default version
+      if (!this.skipVersionFetch) {
+        try {
+          const fetched = await fetchLatestBaileysVersion();
+          version = fetched.version;
+        } catch {
+          // Fallback to Baileys default version
+        }
       }
 
-      const sock = makeWASocket({
+      const sock = this.socketFactory({
         ...(version ? { version } : {}),
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: Browsers.macOS('Whatschedule'),
+        browser: Browsers.macOS('WhatSchedule'),
         markOnlineOnConnect: false,
         syncFullHistory: false,
       });

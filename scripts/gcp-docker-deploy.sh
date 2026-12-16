@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Google Cloud Always Free (e2-micro) Docker deployment for Whatschedule
+# Google Cloud Always Free (e2-micro) Docker deployment for WhatSchedule
 # Run in Google Cloud Shell: https://shell.cloud.google.com
 #   curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh
 #   bash gcp-docker-deploy.sh
@@ -14,7 +14,7 @@ main() {
   local OWNER_PASSWORD="${OWNER_PASSWORD:-}"
   local SSH_TIMEOUT_SEC="${WTS_SSH_TIMEOUT_SEC:-240}"
 
-  echo "🚀 Whatschedule — Google Cloud 免費機 (e2-micro + Docker) 一鍵部署"
+  echo "🚀 WhatSchedule — Google Cloud 免費機 (e2-micro + Docker) 一鍵部署"
   echo ""
 
   local VM_EXISTS=0
@@ -97,7 +97,7 @@ BOOTEOF
     exit 1
   fi
 
-  echo "🐳 [4/4] 檢查遠端 .env 設定並啟動 Whatschedule 容器..."
+  echo "🐳 [4/4] 檢查遠端 .env 設定並啟動 WhatSchedule 容器..."
   local HAS_REMOTE_ENV=0
   if gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
     --command="sudo test -s /opt/whatschedule/.env" </dev/null >/dev/null 2>&1; then

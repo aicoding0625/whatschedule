@@ -167,7 +167,7 @@ export function App() {
           <div className="brand-icon">
             <CalendarDays size={20} />
           </div>
-          <span>Whatschedule</span>
+          <span>WhatSchedule</span>
           <span className="user-chip" title={`帳號：@${user.username}`}>
             <UserIcon size={13} /> {user.displayName}
           </span>
