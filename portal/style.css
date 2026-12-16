@@ -318,29 +318,32 @@ code {
 }
 
 pre {
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 13px 15px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 13px 12px 13px 15px;
   overflow-x: auto;
-  margin: 8px 0;
+  margin: 0;
   font-size: 0.84rem;
   color: #e2e8f0;
   line-height: 1.55;
+  flex: 1;
+  min-width: 0;
 }
 
 .pre-wrap {
-  position: relative;
-}
-
-.pre-wrap pre {
-  padding-right: 76px;
+  display: flex;
+  align-items: flex-start;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  margin: 8px 0;
+  overflow: hidden;
 }
 
 .copy-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  flex-shrink: 0;
+  margin: 9px 10px 9px 6px;
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid #475569;
@@ -349,6 +352,7 @@ pre {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .copy-btn:hover {
