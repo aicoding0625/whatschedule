@@ -88,7 +88,7 @@ function buildVEventIcs(event: CalendarEvent, uid: string): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Wtscheduler//WhatsApp Calendar//EN',
+    'PRODID:-//Whatschedule//WhatsApp Calendar//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${uid}`,
@@ -245,7 +245,7 @@ export async function pushEventToICloud(userId: string, event: CalendarEvent): P
 
   try {
     const client = await createICloudClient(settings.icloudAppleId, settings.icloudAppPassword);
-    const uid = event.icloudUid || `${event.id}@wtscheduler`;
+    const uid = event.icloudUid || `${event.id}@whatschedule`;
     const iCalString = buildVEventIcs(event, uid);
     const calendar: DAVCalendar = { url: settings.icloudCalendarUrl };
 

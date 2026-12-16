@@ -40,13 +40,13 @@ export function SetupWizard({ onBack }: Props) {
   const [vmUrl, setVmUrl] = useState('');
 
   const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://wtscheduler.aicoding0625.com';
+    typeof window !== 'undefined' ? window.location.origin : 'https://whatschedule.aicoding0625.com';
   const deployCmd =
     cloud === 'oracle'
       ? `curl -sSL ${origin}/install/oci-deploy.sh | bash`
       : `curl -sSL ${origin}/install/gcp-deploy.sh | bash`;
-  const closeFirewallCmd = `gcloud compute firewall-rules delete allow-wtscheduler-3001 --quiet`;
-  const updateVmCmd = `gcloud compute ssh wtscheduler-vm --zone=us-west1-b --command="curl -fsSL ${origin}/install/vm-setup.sh | sudo bash"`;
+  const closeFirewallCmd = `gcloud compute firewall-rules delete allow-whatschedule-3001 --quiet`;
+  const updateVmCmd = `gcloud compute ssh whatschedule-vm --zone=us-west1-b --command="curl -fsSL ${origin}/install/vm-setup.sh | sudo bash"`;
 
   const normalizedVmUrl = vmUrl.trim()
     ? vmUrl.trim().startsWith('http')
@@ -213,7 +213,7 @@ export function SetupWizard({ onBack }: Props) {
                     等黑色視窗出現提示字元（如 <code>xxx@cloudshell:~ $</code>）後，<strong>貼上剛才複製的指令並按 Enter</strong>。
                   </li>
                   <li>
-                    腳本會自動建立 <code>wtscheduler-vm</code>（Always Free 永久免費機型）、開放 3001 埠、安裝 Node 22 + Baileys，並<strong>自動等到服務上線才印出網址</strong>（約 1.5～2 分鐘）。
+                    腳本會自動建立 <code>whatschedule-vm</code>（Always Free 永久免費機型）、開放 3001 埠、安裝 Node 22 + Baileys，並<strong>自動等到服務上線才印出網址</strong>（約 1.5～2 分鐘）。
                   </li>
                   <li>
                     看到「<strong>🎉 全部安裝完成且服務已上線！</strong>」與你的專屬 HTTPS 網址（格式如 <code>https://129.xxx.xxx.xxx.sslip.io</code>）後，複製貼到下方輸入框即可！
@@ -439,7 +439,7 @@ export function SetupWizard({ onBack }: Props) {
                   點「<strong>登入與安全性</strong>（Sign-In and Security）」→ 點「<strong>App 專用密碼</strong>（App-Specific Passwords）」→ 點「<strong>產生 App 專用密碼</strong>」。
                 </li>
                 <li>
-                  名稱輸入 <code>Wtscheduler</code> → 驗證你的 Apple 密碼 → <strong>複製畫面上那組 16 位英文字母密碼</strong>（格式如 <code>abcd-efgh-ijkl-mnop</code>）。
+                  名稱輸入 <code>Whatschedule</code> → 驗證你的 Apple 密碼 → <strong>複製畫面上那組 16 位英文字母密碼</strong>（格式如 <code>abcd-efgh-ijkl-mnop</code>）。
                 </li>
                 <li>
                   回到你自己的主機網頁 → 點右上角「<strong>設定</strong>」→ 滑到最下方勾選「<strong>Apple iCloud 行事曆雙向同步</strong>」。

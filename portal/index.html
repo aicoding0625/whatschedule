@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Wtscheduler — 個人專屬 WhatsApp AI 行事曆助理（自架部署指南）</title>
+  <title>Whatschedule — 個人專屬 WhatsApp AI 行事曆助理（自架部署指南）</title>
   <meta name="description" content="完全自架、零資料留存的個人 WhatsApp AI 行事曆與待辦助理，支援免費 Google Cloud 與免終端機 PaaS 一鍵部署。" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -12,7 +12,7 @@
     <nav class="nav">
       <div class="brand">
         <div class="brand-badge">📅</div>
-        <span>Wtscheduler</span>
+        <span>Whatschedule</span>
       </div>
       <span class="nav-pill">100% 純靜態引導站 · 零資料儲存</span>
     </nav>
@@ -118,7 +118,7 @@
         <ol>
           <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建終端機，免在本機安裝任何軟體；若卡關隨時截圖問 AI 即可）。</li>
           <li>貼上並執行以下指令下載並啟動部署腳本，依提示輸入至少 8 碼的擁有者密碼（腳本會自動建立 <code>us-west1-b</code> 免費 <code>e2-micro</code>、<strong>本程式只開放 80/443，3001 不對外</strong>、安全寫入 <code>.env</code> 啟動最新版 Docker 並自動配發 Caddy HTTPS）：
-            <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/wtscheduler/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
+            <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
           </li>
           <li>等待約 2～3 分鐘，點擊終端機顯示的專屬網址 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定（日後想升級新版，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可，不會刪資料）。</li>
         </ol>
@@ -129,7 +129,7 @@
 
         <p style="color:#f1f5f9;font-weight:600;margin:18px 0 6px;">選項 B｜PaaS 平台（Zeabur／Railway）— 收月費，但 UI 齊全、設置最簡單</p>
         <ol>
-          <li>在 Zeabur 或 Railway 匯入 <a href="https://github.com/aicoding0625/wtscheduler" target="_blank" rel="noreferrer">Wtscheduler GitHub 儲存庫</a> 或使用 <code>zeabur-template.yaml</code>。</li>
+          <li>在 Zeabur 或 Railway 匯入 <a href="https://github.com/aicoding0625/whatschedule" target="_blank" rel="noreferrer">Whatschedule GitHub 儲存庫</a> 或使用 <code>zeabur-template.yaml</code>。</li>
           <li>在環境變數填入：
             <ul>
               <li><code>OWNER_USERNAME</code>：你的登入帳號（例如 <code>owner</code>）</li>
@@ -183,7 +183,7 @@
         <strong>免設捷徑也能用</strong>：平常直接把截圖傳進 WhatsApp 聊天室就能排程！若你想在 iPhone 截圖後直接從「分享表單」一鍵送出，再參考以下進階設定（採用 <strong>HTTP Header 驗證</strong>，已停用網址 <code>?token=</code>）：
       </p>
       <ol>
-        <li>登入 Wtscheduler 設定頁 → 複製你的專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
+        <li>登入 Whatschedule 設定頁 → 複製你的專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
         <li>在 iPhone「捷徑」App 建立新捷徑，勾選「在分享表單中顯示」，接收類型選擇「影像」。</li>
         <li>依序加入動作：
           <ul>
@@ -208,17 +208,17 @@
       </div>
     </div>
 
-    <h2 class="section-title" id="migration">🔄 既有主機（/opt/wtscheduler）無痛搬遷</h2>
+    <h2 class="section-title" id="migration">🔄 既有主機（/opt/whatschedule）無痛搬遷</h2>
     <div class="step">
       <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
         SQLite 採用 WAL 模式，直接複製檔案容易漏掉尚未寫回主檔的紀錄。搬遷時請依以下順序操作：
       </p>
       <ol>
-        <li>登入舊版或新版的 Wtscheduler 設定頁 → 點擊「<strong>匯出完整備份 (.tar.gz)</strong>」（採用 SQLite WAL 安全備份，會一併打包 <code>wtscheduler.db</code> 與 <code>wa-auth/</code>）。</li>
+        <li>登入舊版或新版的 Whatschedule 設定頁 → 點擊「<strong>匯出完整備份 (.tar.gz)</strong>」（採用 SQLite WAL 安全備份，會一併打包 <code>whatschedule.db</code> 與 <code>wa-auth/</code>）。</li>
         <li>若舊版尚未有網頁匯出按鈕，可在舊主機執行：
-          <pre>node scripts/backup-data.mjs /opt/wtscheduler/data ./wtscheduler-backup && tar -czf wtscheduler-backup.tar.gz -C ./wtscheduler-backup .</pre>
+          <pre>node scripts/backup-data.mjs /opt/whatschedule/data ./whatschedule-backup && tar -czf whatschedule-backup.tar.gz -C ./whatschedule-backup .</pre>
         </li>
-        <li><strong>先停止舊主機的 Wtscheduler 服務</strong>（避免新舊兩端同時連上 WhatsApp 造成互踢登出）。</li>
+        <li><strong>先停止舊主機的 Whatschedule 服務</strong>（避免新舊兩端同時連上 WhatsApp 造成互踢登出）。</li>
         <li>在新容器的設定頁點擊「<strong>匯入備份還原 (.tar.gz)</strong>」並上傳備份檔，系統會自動驗證防路徑穿越、安全切換資料庫、清空舊登入狀態並自動重啟；重啟後改用備份檔內的帳號密碼登入即可免重掃 QR Code 無縫接軌。</li>
       </ol>
     </div>
@@ -226,7 +226,7 @@
     <h2 class="section-title">⚠️ 風險與隱私揭露</h2>
     <div class="callout callout-warn">
       <strong>關於 WhatsApp 連線協議（Baileys）</strong>
-      Wtscheduler 使用開源的 Baileys 函式庫模擬 WhatsApp Web 連線，屬於非官方協議整合。雖然預設僅監聽你自己的私人聊天室、不群發訊息，但仍存在 WhatsApp 協議更新導致暫時斷線或官方風控之風險；若發生登出，請於設定頁重新掃描 QR Code。
+      Whatschedule 使用開源的 Baileys 函式庫模擬 WhatsApp Web 連線，屬於非官方協議整合。雖然預設僅監聽你自己的私人聊天室、不群發訊息，但仍存在 WhatsApp 協議更新導致暫時斷線或官方風控之風險；若發生登出，請於設定頁重新掃描 QR Code。
     </div>
     <div class="callout callout-info">
       <strong>隱私、密碼重設與安全設計</strong>
@@ -234,7 +234,7 @@
     </div>
 
     <footer>
-      Wtscheduler · 個人自架優先 · 此靜態引導頁不收集任何 Cookie 或使用者資料
+      Whatschedule · 個人自架優先 · 此靜態引導頁不收集任何 Cookie 或使用者資料
     </footer>
   </div>
   <script>

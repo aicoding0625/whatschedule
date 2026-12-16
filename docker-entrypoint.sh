@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-DATA_DIR="${WTSCHEDULER_DATA_DIR:-/app/data}"
+DATA_DIR="${WHATSCHEDULE_DATA_DIR:-${WTSCHEDULER_DATA_DIR:-/app/data}}"
 mkdir -p "$DATA_DIR"
 
 # PaaS persistent volumes (e.g. Zeabur / Railway) often mount as root.

@@ -30,6 +30,7 @@ import {
   ensureOwnerFromEnv,
   findUserIdByShortcutToken,
   getDataDir,
+  getDbPath,
   getEventById,
   getMaskedSettings,
   getSettings,
@@ -180,7 +181,7 @@ app.get('/install/gcp-deploy.sh', serveInstallScript('gcp-deploy.sh'));
 app.get('/install/oci-deploy.sh', serveInstallScript('oci-deploy.sh'));
 app.get('/install/vm-setup.sh', serveInstallScript('vm-setup.sh'));
 
-app.get('/install/wtscheduler-bundle.tar.gz', (_req, res) => {
+app.get(['/install/wtscheduler-bundle.tar.gz', '/install/whatschedule-bundle.tar.gz'], (_req, res) => {
   // Only serve an explicitly built legacy-compatible hotfix bundle (never the breaking v2 bundle)
   const hotfixPath = path.resolve(process.cwd(), 'dist', 'install', 'gcp-hotfix-bundle.tar.gz');
   if (!fs.existsSync(hotfixPath)) {
@@ -555,7 +556,7 @@ app.get('/api/system/info', requireAuth, (_req: AuthedRequest, res) => {
   res.json({
     version: APP_VERSION,
     mode: SINGLE_OWNER_MODE ? 'single-owner' : 'multi-user',
-    dataDir: process.env.WTSCHEDULER_DATA_DIR || 'data',
+    dataDir: process.env.WHATSCHEDULE_DATA_DIR || process.env.WTSCHEDULER_DATA_DIR || 'data',
   });
 });
 
@@ -565,7 +566,7 @@ app.get('/api/backup/export', requireAuth, async (_req: AuthedRequest, res) => {
   try {
     const stageDir = path.join(tmpDir, 'payload');
     fs.mkdirSync(stageDir, { recursive: true });
-    await backupDatabase(path.join(stageDir, 'wtscheduler.db'));
+    await backupDatabase(path.join(stageDir, 'whatschedule.db'));
 
     const waAuthSrc = path.join(getDataDir(), 'wa-auth');
     if (fs.existsSync(waAuthSrc)) {
@@ -579,7 +580,7 @@ app.get('/api/backup/export', requireAuth, async (_req: AuthedRequest, res) => {
     res.setHeader('Content-Type', 'application/gzip');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="wtscheduler-backup-${stamp}.tar.gz"`
+      `attachment; filename="whatschedule-backup-${stamp}.tar.gz"`
     );
     const stream = fs.createReadStream(archivePath);
     stream.on('close', () => {
@@ -662,6 +663,7 @@ app.post(
         if (
           cleaned !== '' &&
           cleaned !== '.' &&
+          cleaned !== 'whatschedule.db' &&
           cleaned !== 'wtscheduler.db' &&
           cleaned !== 'wa-auth' &&
           !cleaned.startsWith('wa-auth/')
@@ -674,9 +676,11 @@ app.post(
       fs.mkdirSync(stageDir, { recursive: true });
       await execFileAsync('tar', ['-xzf', archivePath, '-C', stageDir, '--no-same-owner']);
 
-      const stagedDbPath = path.join(stageDir, 'wtscheduler.db');
+      const stagedNewDb = path.join(stageDir, 'whatschedule.db');
+      const stagedLegacyDb = path.join(stageDir, 'wtscheduler.db');
+      const stagedDbPath = fs.existsSync(stagedNewDb) ? stagedNewDb : stagedLegacyDb;
       if (!fs.existsSync(stagedDbPath)) {
-        res.status(400).json({ error: '備份檔內缺少 wtscheduler.db' });
+        res.status(400).json({ error: '備份檔內缺少 whatschedule.db（或 wtscheduler.db）' });
         return;
       }
 
@@ -687,13 +691,13 @@ app.post(
           .prepare<unknown[], { integrity_check: string }>(`PRAGMA integrity_check`)
           .all();
         if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') {
-          throw new Error('wtscheduler.db 完整性檢查失敗（資料庫可能已損毀）');
+          throw new Error('資料庫完整性檢查失敗（資料庫可能已損毀）');
         }
         const tables = testDb
           .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='users'`)
           .all();
         if (tables.length === 0) {
-          throw new Error('wtscheduler.db 結構不符（缺少 users 表）');
+          throw new Error('資料庫結構不符（缺少 users 表）');
         }
         testDb.prepare(`DELETE FROM sessions`).run();
       } finally {
@@ -703,10 +707,10 @@ app.post(
       // Take persistent rollback snapshot inside DATA_DIR before closing live DB
       fs.mkdirSync(rollbackDir, { recursive: true });
       rollbackCreated = true;
-      const liveDbPath = path.join(dataDir, 'wtscheduler.db');
+      const liveDbPath = getDbPath();
       const liveWaAuth = path.join(dataDir, 'wa-auth');
       if (fs.existsSync(liveDbPath)) {
-        await backupDatabase(path.join(rollbackDir, 'wtscheduler.db'));
+        await backupDatabase(path.join(rollbackDir, 'whatschedule.db'));
       }
       if (fs.existsSync(liveWaAuth)) {
         fs.cpSync(liveWaAuth, path.join(rollbackDir, 'wa-auth'), { recursive: true });
@@ -722,11 +726,16 @@ app.post(
       dbClosed = true;
 
       try {
-        for (const suffix of ['', '-wal', '-shm']) {
-          const f = `${liveDbPath}${suffix}`;
-          if (fs.existsSync(f)) fs.rmSync(f, { force: true });
+        for (const dbBase of [
+          path.join(dataDir, 'whatschedule.db'),
+          path.join(dataDir, 'wtscheduler.db'),
+        ]) {
+          for (const suffix of ['', '-wal', '-shm']) {
+            const f = `${dbBase}${suffix}`;
+            if (fs.existsSync(f)) fs.rmSync(f, { force: true });
+          }
         }
-        fs.copyFileSync(stagedDbPath, liveDbPath);
+        fs.copyFileSync(stagedDbPath, path.join(dataDir, 'whatschedule.db'));
 
         if (fs.existsSync(liveWaAuth)) {
           fs.rmSync(liveWaAuth, { recursive: true, force: true });
@@ -738,7 +747,7 @@ app.post(
       } catch (swapErr) {
         console.error(`[Backup] 檔案替換失敗，嘗試從持久快照回滾：${rollbackDir}`, swapErr);
         try {
-          const rbDb = path.join(rollbackDir, 'wtscheduler.db');
+          const rbDb = path.join(rollbackDir, 'whatschedule.db');
           if (fs.existsSync(rbDb)) fs.copyFileSync(rbDb, liveDbPath);
           const rbWa = path.join(rollbackDir, 'wa-auth');
           if (fs.existsSync(rbWa)) {
@@ -1056,7 +1065,7 @@ app.post('/api/whatsapp/logout', requireAuth, async (req: AuthedRequest, res) =>
 app.post('/api/whatsapp/test', requireAuth, async (req: AuthedRequest, res) => {
   const session = whatsappPool.getSession(req.user!.id);
   const ok = await session.sendToSelf(
-    '👋 Wtscheduler 測試訊息：你的 WhatsApp 個人行事曆已連線成功！直接在此聊天室打字就能安排或查詢行程。'
+    '👋 Whatschedule 測試訊息：你的 WhatsApp 個人行事曆已連線成功！直接在此聊天室打字就能安排或查詢行程。'
   );
   if (!ok) {
     res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線，無法發送測試訊息' });
@@ -1155,7 +1164,7 @@ ensureOwnerFromEnv();
 
 const server = app.listen(PORT, () => {
   console.log(
-    `\n🚀 Wtscheduler v${APP_VERSION} (${SINGLE_OWNER_MODE ? 'Single-Owner' : 'Multi-User'}) 後端已啟動：http://localhost:${PORT}`
+    `\n🚀 Whatschedule v${APP_VERSION} (${SINGLE_OWNER_MODE ? 'Single-Owner' : 'Multi-User'}) 後端已啟動：http://localhost:${PORT}`
   );
   startReminderScheduler();
   whatsappPool.autoConnectSavedSessions();

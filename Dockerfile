@@ -27,7 +27,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 ENV NODE_ENV=production \
     PORT=3001 \
-    WTSCHEDULER_DATA_DIR=/app/data \
+    WHATSCHEDULE_DATA_DIR=/app/data \
     SINGLE_OWNER_MODE=true \
     TIMEZONE=Asia/Taipei
 

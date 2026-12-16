@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Google Cloud Always Free (e2-micro) Docker deployment for Wtscheduler
+# Google Cloud Always Free (e2-micro) Docker deployment for Whatschedule
 # Run in Google Cloud Shell: https://shell.cloud.google.com
-#   curl -fsSL https://raw.githubusercontent.com/aicoding0625/wtscheduler/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh
+#   curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh
 #   bash gcp-docker-deploy.sh
 set -euo pipefail
 
 main() {
   local ZONE="${WTS_GCP_ZONE:-us-west1-b}"
-  local VM_NAME="${WTS_GCP_VM:-wtscheduler-vm}"
-  local IMAGE="${WTS_IMAGE:-ghcr.io/aicoding0625/wtscheduler:latest}"
+  local VM_NAME="${WTS_GCP_VM:-whatschedule-vm}"
+  local IMAGE="${WTS_IMAGE:-ghcr.io/aicoding0625/whatschedule:latest}"
   local TIMEZONE="${WTS_TIMEZONE:-Asia/Taipei}"
   local OWNER_USERNAME="${WTS_OWNER_USERNAME:-owner}"
   local OWNER_PASSWORD="${OWNER_PASSWORD:-}"
   local SSH_TIMEOUT_SEC="${WTS_SSH_TIMEOUT_SEC:-240}"
 
-  echo "🚀 Wtscheduler — Google Cloud 免費機 (e2-micro + Docker) 一鍵部署"
+  echo "🚀 Whatschedule — Google Cloud 免費機 (e2-micro + Docker) 一鍵部署"
   echo ""
 
   local VM_EXISTS=0
@@ -54,7 +54,7 @@ if ! command -v caddy >/dev/null 2>&1; then
   apt-get update -y && apt-get install -y caddy
 fi
 
-mkdir -p /opt/wtscheduler/data
+mkdir -p /opt/whatschedule/data
 PUBLIC_IP="$(curl -fsS -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)"
 cat > /etc/caddy/Caddyfile <<CADDY
 ${PUBLIC_IP}.sslip.io {
@@ -97,10 +97,10 @@ BOOTEOF
     exit 1
   fi
 
-  echo "🐳 [4/4] 檢查遠端 .env 設定並啟動 Wtscheduler 容器..."
+  echo "🐳 [4/4] 檢查遠端 .env 設定並啟動 Whatschedule 容器..."
   local HAS_REMOTE_ENV=0
   if gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
-    --command="sudo test -s /opt/wtscheduler/.env" </dev/null >/dev/null 2>&1; then
+    --command="sudo test -s /opt/whatschedule/.env" </dev/null >/dev/null 2>&1; then
     HAS_REMOTE_ENV=1
   fi
 
@@ -126,22 +126,22 @@ BOOTEOF
     esac
 
     # Atomically write literal KEY=VALUE lines over SSH stdin via temp file + chmod 600 + mv
-    printf 'PORT=3001\nWTSCHEDULER_DATA_DIR=/app/data\nSINGLE_OWNER_MODE=true\nOWNER_USERNAME=%s\nOWNER_PASSWORD=%s\nTIMEZONE=%s\n' \
+    printf 'PORT=3001\nWHATSCHEDULE_DATA_DIR=/app/data\nSINGLE_OWNER_MODE=true\nOWNER_USERNAME=%s\nOWNER_PASSWORD=%s\nTIMEZONE=%s\n' \
       "${OWNER_USERNAME}" "${OWNER_PASSWORD}" "${TIMEZONE}" | \
       gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
-        --command="sudo mkdir -p /opt/wtscheduler/data && sudo tee /opt/wtscheduler/.env.tmp >/dev/null && sudo chmod 600 /opt/wtscheduler/.env.tmp && sudo mv /opt/wtscheduler/.env.tmp /opt/wtscheduler/.env"
+        --command="sudo mkdir -p /opt/whatschedule/data && sudo tee /opt/whatschedule/.env.tmp >/dev/null && sudo chmod 600 /opt/whatschedule/.env.tmp && sudo mv /opt/whatschedule/.env.tmp /opt/whatschedule/.env"
   fi
 
   gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet --command="
     set -euo pipefail
     sudo docker pull '${IMAGE}'
-    sudo docker rm -f wtscheduler 2>/dev/null || true
+    sudo docker rm -f whatschedule 2>/dev/null || true
     sudo docker run -d \
-      --name wtscheduler \
+      --name whatschedule \
       --restart unless-stopped \
       -p 127.0.0.1:3001:3001 \
-      -v /opt/wtscheduler/data:/app/data \
-      --env-file /opt/wtscheduler/.env \
+      -v /opt/whatschedule/data:/app/data \
+      --env-file /opt/whatschedule/.env \
       '${IMAGE}'
   " </dev/null
 

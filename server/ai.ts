@@ -129,7 +129,7 @@ export function resolveCanonicalBaseUrl(userId: string): string {
   return (
     getRawSettingValue(userId, 'publicBaseUrl') ||
     process.env.PUBLIC_BASE_URL ||
-    'https://wtscheduler.aicoding0625.com'
+    'https://whatschedule.aicoding0625.com'
   ).replace(/\/+$/, '');
 }
 

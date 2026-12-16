@@ -16,12 +16,16 @@ import type {
   User,
 } from './types.js';
 
-const DATA_DIR = process.env.WTSCHEDULER_DATA_DIR
-  ? path.resolve(process.env.WTSCHEDULER_DATA_DIR)
+const RAW_DATA_DIR = process.env.WHATSCHEDULE_DATA_DIR || process.env.WTSCHEDULER_DATA_DIR;
+const DATA_DIR = RAW_DATA_DIR
+  ? path.resolve(RAW_DATA_DIR)
   : path.resolve(process.cwd(), 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
-const DB_PATH = path.join(DATA_DIR, 'wtscheduler.db');
+const NEW_DB_PATH = path.join(DATA_DIR, 'whatschedule.db');
+const LEGACY_DB_PATH = path.join(DATA_DIR, 'wtscheduler.db');
+// Automatically reuse existing legacy wtscheduler.db if present and whatschedule.db does not exist yet
+const DB_PATH = !fs.existsSync(NEW_DB_PATH) && fs.existsSync(LEGACY_DB_PATH) ? LEGACY_DB_PATH : NEW_DB_PATH;
 const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
@@ -345,6 +349,10 @@ export function clearPendingActions(userId: string): void {
 
 export function getDataDir(): string {
   return DATA_DIR;
+}
+
+export function getDbPath(): string {
+  return DB_PATH;
 }
 
 export function recordSentMessageId(userId: string, msgId: string): void {

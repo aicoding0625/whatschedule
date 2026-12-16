@@ -60,7 +60,7 @@ export function AuthScreen({ onAuthed }: Props) {
             <CalendarDays size={24} />
           </div>
           <div>
-            <div style={{ fontSize: 20, fontWeight: 800 }}>Wtscheduler</div>
+            <div style={{ fontSize: 20, fontWeight: 800 }}>Whatschedule</div>
             <div style={{ fontSize: 13, color: '#64748b' }}>
               個人專屬 WhatsApp AI 行事曆
             </div>

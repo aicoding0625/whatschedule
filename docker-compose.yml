@@ -1,21 +1,21 @@
 services:
-  wtscheduler:
+  whatschedule:
     build: .
-    container_name: wtscheduler
+    container_name: whatschedule
     restart: unless-stopped
     ports:
       - "3001:3001"
     environment:
       PORT: "3001"
-      WTSCHEDULER_DATA_DIR: "/app/data"
+      WHATSCHEDULE_DATA_DIR: "/app/data"
       SINGLE_OWNER_MODE: "true"
       OWNER_USERNAME: "${OWNER_USERNAME:-owner}"
       OWNER_PASSWORD: "${OWNER_PASSWORD:-}"
       SETUP_CODE: "${SETUP_CODE:-}"
       TIMEZONE: "${TIMEZONE:-Asia/Taipei}"
     volumes:
-      - wtscheduler_data:/app/data
+      - whatschedule_data:/app/data
     stop_grace_period: 15s
 
 volumes:
-  wtscheduler_data:
+  whatschedule_data:

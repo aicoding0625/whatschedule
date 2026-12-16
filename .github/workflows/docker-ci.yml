@@ -40,7 +40,7 @@ jobs:
         with:
           context: .
           load: true
-          tags: wtscheduler:ci-test
+          tags: whatschedule:ci-test
 
       - name: Run container P0 security smoke tests
         run: |
@@ -51,7 +51,7 @@ jobs:
             -e SINGLE_OWNER_MODE=true \
             -e OWNER_USERNAME=owner \
             -e OWNER_PASSWORD=supersecretpassword \
-            wtscheduler:ci-test
+            whatschedule:ci-test
 
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:3456/api/health >/dev/null 2>&1; then
@@ -86,5 +86,5 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/wtscheduler:latest
-            ghcr.io/${{ github.repository_owner }}/wtscheduler:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/whatschedule:latest
+            ghcr.io/${{ github.repository_owner }}/whatschedule:${{ github.sha }}

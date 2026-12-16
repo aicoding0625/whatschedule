@@ -1,5 +1,5 @@
 {
-  "name": "wtscheduler",
+  "name": "whatschedule",
   "version": "1.0.0",
   "description": "Personal WhatsApp Calendar Assistant with AI natural language scheduling and Web UI",
   "type": "module",
@@ -10,7 +10,7 @@
     "build": "npm run build:client && npm run build:server && npm run build:bundle",
     "build:client": "vite build --config client/vite.config.ts",
     "build:server": "tsc -p tsconfig.server.json",
-    "build:bundle": "mkdir -p dist/install && tar --exclude='./node_modules' --exclude='./dist/install' --exclude='./data' --exclude='./.env' --exclude='./.git' -czf dist/install/wtscheduler-bundle.tar.gz .",
+    "build:bundle": "mkdir -p dist/install && tar --exclude='./node_modules' --exclude='./dist/install' --exclude='./data' --exclude='./.env' --exclude='./.git' -czf dist/install/whatschedule-bundle.tar.gz .",
     "test": "node scripts/smoke-test.mjs",
     "start": "node dist/server/index.js"
   },

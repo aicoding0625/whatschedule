@@ -18,7 +18,7 @@ async function startServer(port, dataDir, extraEnv = {}) {
     env: {
       ...process.env,
       PORT: String(port),
-      WTSCHEDULER_DATA_DIR: dataDir,
+      WHATSCHEDULE_DATA_DIR: dataDir,
       SINGLE_OWNER_MODE: 'true',
       ...extraEnv,
     },
@@ -53,7 +53,7 @@ try {
     SETUP_CODE: '',
     RESET_OWNER_PASSWORD: '',
   });
-  const bRes = await fetch(`${base}/install/wtscheduler-bundle.tar.gz`);
+  const bRes = await fetch(`${base}/install/whatschedule-bundle.tar.gz`);
   assert(bRes.status === 404, 'Legacy bundle download route returns 404');
 
   const cfg = await fetch(`${base}/api/auth/config`).then((r) => r.json());
@@ -173,15 +173,15 @@ try {
   // Reject corrupted SQLite DB
   const badDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wts-baddb-'));
   try {
-    fs.writeFileSync(path.join(badDbDir, 'wtscheduler.db'), 'not a sqlite db');
+    fs.writeFileSync(path.join(badDbDir, 'whatschedule.db'), 'not a sqlite db');
     const badTar = path.join(badDbDir, 'bad.tar.gz');
-    execFileSync('tar', ['-czf', badTar, '-C', badDbDir, 'wtscheduler.db']);
+    execFileSync('tar', ['-czf', badTar, '-C', badDbDir, 'whatschedule.db']);
     const badRes = await fetch(`${srv.base}/api/backup/import`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/gzip', Cookie: cookie2 },
       body: fs.readFileSync(badTar),
     });
-    assert(badRes.status === 400, 'Backup import rejects corrupted wtscheduler.db (400)');
+    assert(badRes.status === 400, 'Backup import rejects corrupted whatschedule.db (400)');
   } finally {
     fs.rmSync(badDbDir, { recursive: true, force: true });
   }
@@ -264,10 +264,10 @@ case "$CMD" in
     ;;
   "compute ssh"*)
     for arg in "$@"; do
-      if [[ "$arg" == *"test -s /opt/wtscheduler/.env"* ]]; then
+      if [[ "$arg" == *"test -s /opt/whatschedule/.env"* ]]; then
         [ -s "${envOut}" ] && exit 0 || exit 1
       fi
-      if [[ "$arg" == *"tee /opt/wtscheduler/.env.tmp"* ]]; then
+      if [[ "$arg" == *"tee /opt/whatschedule/.env.tmp"* ]]; then
         cat > "${envOut}"
       fi
     done

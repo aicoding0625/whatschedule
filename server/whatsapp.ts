@@ -22,8 +22,9 @@ import {
 } from './db.js';
 import type { WhatsAppStatus } from './types.js';
 
-const DATA_ROOT = process.env.WTSCHEDULER_DATA_DIR
-  ? path.resolve(process.env.WTSCHEDULER_DATA_DIR)
+const RAW_DATA_ROOT = process.env.WHATSCHEDULE_DATA_DIR || process.env.WTSCHEDULER_DATA_DIR;
+const DATA_ROOT = RAW_DATA_ROOT
+  ? path.resolve(RAW_DATA_ROOT)
   : path.resolve(process.cwd(), 'data');
 const AUTH_ROOT = path.join(DATA_ROOT, 'wa-auth');
 
@@ -178,7 +179,7 @@ export class WhatsAppSession {
         ...(version ? { version } : {}),
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: Browsers.macOS('Wtscheduler'),
+        browser: Browsers.macOS('Whatschedule'),
         markOnlineOnConnect: false,
         syncFullHistory: false,
       });

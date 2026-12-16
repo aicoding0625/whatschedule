@@ -1,4 +1,4 @@
-# Zeabur One-Click Deployment Template for Wtscheduler
+# Zeabur One-Click Deployment Template for Whatschedule
 # Docs: https://zeabur.com/docs/template/template-format
 # Note: Attaching a persistent volume (/app/data) automatically enforces
 # Recreate deployment strategy (stops old container before starting new)
@@ -6,7 +6,7 @@
 apiVersion: zeabur.com/v1
 kind: Template
 metadata:
-  name: Wtscheduler
+  name: Whatschedule
 spec:
   description: 個人專屬 WhatsApp AI 行事曆與待辦助理（自架單一擁有者版，免終端機、自動 HTTPS）
   icon: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/calendar-check.svg
@@ -16,7 +16,7 @@ spec:
     - AI
     - Self-Hosted
   readme: |
-    # Wtscheduler 個人專屬 WhatsApp AI 行事曆助理
+    # Whatschedule 個人專屬 WhatsApp AI 行事曆助理
 
     - **零終端機部署**：填寫下方擁有者密碼即可一鍵部署，自動配發 HTTPS 網址。
     - **100% 資料自持**：SQLite 資料庫與 WhatsApp 登入憑證全部保存在您自己的 `/app/data` 持久卷。
@@ -25,7 +25,7 @@ spec:
     - key: OWNER_USERNAME
       type: STRING
       name: 擁有者登入帳號
-      description: 首次登入 Wtscheduler 設定頁用的帳號名稱（預設 owner）
+      description: 首次登入 Whatschedule 設定頁用的帳號名稱（預設 owner）
       default: owner
     - key: OWNER_PASSWORD
       type: STRING
@@ -37,12 +37,12 @@ spec:
       description: 行程與每日摘要推播時區（例如 Asia/Taipei、Asia/Hong_Kong）
       default: Asia/Taipei
   services:
-    - name: wtscheduler
+    - name: whatschedule
       icon: https://raw.githubusercontent.com/lucide-icons/lucide/main/icons/calendar-check.svg
       template: PREBUILT_V2
       spec:
         source:
-          image: ghcr.io/aicoding0625/wtscheduler:latest
+          image: ghcr.io/aicoding0625/whatschedule:latest
         ports:
           - id: web
             port: 3001
@@ -53,7 +53,7 @@ spec:
         env:
           PORT:
             default: "3001"
-          WTSCHEDULER_DATA_DIR:
+          WHATSCHEDULE_DATA_DIR:
             default: /app/data
           SINGLE_OWNER_MODE:
             default: "true"
