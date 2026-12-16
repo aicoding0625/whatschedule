@@ -31,6 +31,7 @@ export interface TodoItem {
   title: string;
   notes: string;
   priority: 'high' | 'normal' | 'low';
+  dueDate: string | null;
   completed: boolean;
   source: 'whatsapp' | 'web' | 'simulator';
   createdAt: string;
@@ -41,6 +42,7 @@ export interface CreateTodoInput {
   title: string;
   notes?: string;
   priority?: 'high' | 'normal' | 'low';
+  dueDate?: string | null;
   source?: 'whatsapp' | 'web' | 'simulator';
 }
 
@@ -48,6 +50,7 @@ export interface UpdateTodoInput {
   title?: string;
   notes?: string;
   priority?: 'high' | 'normal' | 'low';
+  dueDate?: string | null;
   completed?: boolean;
 }
 

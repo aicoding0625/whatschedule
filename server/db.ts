@@ -157,6 +157,13 @@ function ensureMultiUserSchema() {
     db.exec(`ALTER TABLE events ADD COLUMN icloud_etag TEXT`);
   }
   db.exec(`CREATE INDEX IF NOT EXISTS idx_events_user_icloud_uid ON events(user_id, icloud_uid)`);
+
+  // Safe migration: add due_date column to todos if not present yet
+  const todoCols = db.prepare(`PRAGMA table_info(todos)`).all() as Array<{ name: string }>;
+  const todoColNames = new Set(todoCols.map((c) => c.name));
+  if (!todoColNames.has('due_date')) {
+    db.exec(`ALTER TABLE todos ADD COLUMN due_date TEXT`);
+  }
 }
 
 ensureMultiUserSchema();
@@ -658,6 +665,7 @@ interface TodoRow {
   title: string;
   notes: string;
   priority: 'high' | 'normal' | 'low';
+  due_date: string | null;
   completed: number;
   source: 'whatsapp' | 'web' | 'simulator';
   created_at: string;
@@ -671,6 +679,7 @@ function mapTodoRow(row: TodoRow): TodoItem {
     title: row.title,
     notes: row.notes,
     priority: row.priority === 'high' || row.priority === 'low' ? row.priority : 'normal',
+    dueDate: row.due_date || null,
     completed: Boolean(row.completed),
     source: row.source,
     createdAt: row.created_at,
@@ -684,6 +693,8 @@ export function listTodos(userId: string, includeCompleted = true): TodoItem[] {
       .prepare<unknown[], TodoRow>(
         `SELECT * FROM todos WHERE user_id = ?
          ORDER BY completed ASC,
+           CASE WHEN due_date IS NOT NULL AND due_date != '' THEN 0 ELSE 1 END ASC,
+           due_date ASC,
            CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
            created_at DESC`
       )
@@ -694,6 +705,8 @@ export function listTodos(userId: string, includeCompleted = true): TodoItem[] {
     .prepare<unknown[], TodoRow>(
       `SELECT * FROM todos WHERE user_id = ? AND completed = 0
        ORDER BY
+         CASE WHEN due_date IS NOT NULL AND due_date != '' THEN 0 ELSE 1 END ASC,
+         due_date ASC,
          CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END ASC,
          created_at DESC`
     )
@@ -713,15 +726,18 @@ export function createTodo(userId: string, input: CreateTodoInput): TodoItem {
   const now = new Date().toISOString();
   const priority =
     input.priority === 'high' || input.priority === 'low' ? input.priority : 'normal';
+  const dueDate =
+    typeof input.dueDate === 'string' && input.dueDate.trim() ? input.dueDate.trim() : null;
   db.prepare(`
-    INSERT INTO todos (id, user_id, title, notes, priority, completed, source, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)
+    INSERT INTO todos (id, user_id, title, notes, priority, due_date, completed, source, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)
   `).run(
     id,
     userId,
     input.title.trim(),
     (input.notes ?? '').trim(),
     priority,
+    dueDate,
     input.source || 'web',
     now,
     now
@@ -737,13 +753,20 @@ export function updateTodo(userId: string, id: string, input: UpdateTodoInput): 
     input.priority === 'high' || input.priority === 'low' || input.priority === 'normal'
       ? input.priority
       : existing.priority;
+  const nextDueDate =
+    input.dueDate === undefined
+      ? existing.dueDate
+      : typeof input.dueDate === 'string' && input.dueDate.trim()
+        ? input.dueDate.trim()
+        : null;
   db.prepare(`
-    UPDATE todos SET title = ?, notes = ?, priority = ?, completed = ?, updated_at = ?
+    UPDATE todos SET title = ?, notes = ?, priority = ?, due_date = ?, completed = ?, updated_at = ?
     WHERE id = ? AND user_id = ?
   `).run(
     input.title !== undefined ? input.title.trim() : existing.title,
     input.notes !== undefined ? input.notes.trim() : existing.notes,
     priority,
+    nextDueDate,
     input.completed !== undefined ? (input.completed ? 1 : 0) : existing.completed ? 1 : 0,
     now,
     id,

@@ -196,9 +196,12 @@ try {
   const todoCreate = await fetch(`${srv.base}/api/todos`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie2 },
-    body: JSON.stringify({ title: 'Backup Target Todo', priority: 'high' }),
+    body: JSON.stringify({ title: 'Backup Target Todo', priority: 'high', dueDate: '2026-12-25' }),
   }).then((r) => r.json());
-  assert(Boolean(todoCreate.todo?.id), 'Create todo before backup export succeeds');
+  assert(
+    Boolean(todoCreate.todo?.id) && todoCreate.todo?.dueDate === '2026-12-25',
+    'Create todo with dueDate before backup export succeeds'
+  );
 
   const exp = await fetch(`${srv.base}/api/backup/export`, { headers: { Cookie: cookie2 } });
   const expBuf = Buffer.from(await exp.arrayBuffer());
@@ -259,8 +262,10 @@ try {
     headers: { Cookie: cookieRestored },
   }).then((r) => r.json());
   assert(
-    (todosAfterRestore.todos || []).some((t) => t.title === 'Backup Target Todo'),
-    'Backup restore recovers pre-export todo'
+    (todosAfterRestore.todos || []).some(
+      (t) => t.title === 'Backup Target Todo' && t.dueDate === '2026-12-25'
+    ),
+    'Backup restore recovers pre-export todo with dueDate'
   );
 
   // Test legacy wtscheduler.db compatibility via scripts/backup-data.mjs + direct wtscheduler.db archive import

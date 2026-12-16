@@ -388,7 +388,7 @@ app.get('/api/todos', requireAuth, (req: AuthedRequest, res) => {
 });
 
 app.post('/api/todos', requireAuth, (req: AuthedRequest, res) => {
-  const { title, notes, priority } = req.body ?? {};
+  const { title, notes, priority, dueDate } = req.body ?? {};
   if (!title || typeof title !== 'string' || !title.trim()) {
     res.status(400).json({ error: '待辦事項標題為必填' });
     return;
@@ -397,6 +397,7 @@ app.post('/api/todos', requireAuth, (req: AuthedRequest, res) => {
     title,
     notes: typeof notes === 'string' ? notes : '',
     priority: priority === 'high' || priority === 'low' ? priority : 'normal',
+    dueDate: typeof dueDate === 'string' && dueDate.trim() ? dueDate.trim() : null,
     source: 'web',
   });
   broadcastSse(req.user!.id, 'events_updated', { ts: Date.now() });

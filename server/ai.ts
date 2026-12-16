@@ -44,6 +44,8 @@ interface RawAIAction {
   notes?: string;
   location?: string;
   priority?: 'high' | 'normal' | 'low';
+  dueDate?: string | null;
+  due_date?: string | null;
   completed?: boolean;
   startTime?: string;
   start_time?: string;
@@ -163,7 +165,7 @@ function buildSystemPrompt(
       : todos
           .map(
             (t) =>
-              `- [todoId: ${t.id}] ${t.priority === 'high' ? '[重要] ' : ''}${t.title}${t.notes ? ` | 備註: ${t.notes}` : ''}`
+              `- [todoId: ${t.id}] ${t.priority === 'high' ? '[重要] ' : ''}${t.title}${t.dueDate ? ` | 限期: ${t.dueDate}` : ''}${t.notes ? ` | 備註: ${t.notes}` : ''}`
           )
           .join('\n');
 
@@ -196,6 +198,7 @@ ${todoLines}
       "description": "行程備註（選填）",
       "notes": "待辦備註（選填）",
       "priority": "high" | "normal" | "low",
+      "dueDate": "待辦限期（選填，YYYY-MM-DD 例如 2026-12-20，若有明確截止時間則用 YYYY-MM-DD HH:mm；無期限則為 null）",
       "location": "地點（選填）",
       "startTime": "ISO 8601 含時區偏移，例如 2026-12-16T15:00:00${offset}",
       "endTime": "ISO 8601 含時區偏移（未指定結束時間則預設為開始時間後 1 小時）",
@@ -210,7 +213,7 @@ ${todoLines}
 【重要規則】
 1. **區分「行事曆行程」與「時間未定待辦事項」**：
    - 有明確日期或時間（例如「明天下午三點開會」「週五吃飯」）→ 使用 \`create_event\`。
-   - **沒有指定日期時間，或明確說「待辦 / 記得 / 有空要 / 幫我記下來」**（例如「記得買牛奶」「待辦：聯絡設計師」「有空要繳費」）→ 直接使用 \`create_todo\`，**不需要**反問日期時間！
+   - **沒有指定日期時間，或明確說「待辦 / 記得 / 有空要 / 幫我記下來」**（例如「記得買牛奶」「待辦：聯絡設計師」「週五前要繳費」）→ 直接使用 \`create_todo\`，**不需要**反問日期時間！若提到截止日期或限期（例如「週五前」「12/20 前」），請填入 \`dueDate\`（\`YYYY-MM-DD\`，若有時分則 \`YYYY-MM-DD HH:mm\`）。
    - 若使用者把某個待辦排進明確時間（例如「把買牛奶排到明天下午五點」）→ 同時執行 \`create_event\` 與 \`complete_todo\`！
 2. 若使用者只是查詢行程或待辦（例如「今天有什麼事」「我有什麼待辦？」）、打招呼或問問題，actions 設為空陣列 []，並直接從上方清單整理清楚回覆在 reply 中。
 3. 所有 startTime / endTime 必須包含正確的時區偏移（${offset}）。
@@ -622,10 +625,12 @@ function executeRawAction(
   }
 
   if (actionType === 'create_todo' && title) {
+    const rawDue = raw.dueDate !== undefined ? raw.dueDate : raw.due_date;
     const created = createTodo(userId, {
       title,
       notes: raw.notes ?? raw.description,
       priority: raw.priority,
+      dueDate: rawDue,
       source,
     });
     return { mutated: true, actionTag: `create_todo:${created.id}` };
@@ -640,10 +645,12 @@ function executeRawAction(
   }
 
   if (actionType === 'update_todo' && todoId) {
+    const rawDue = raw.dueDate !== undefined ? raw.dueDate : raw.due_date;
     const updated = updateTodo(userId, todoId, {
       title,
       notes: raw.notes ?? raw.description,
       priority: raw.priority,
+      dueDate: rawDue,
       completed: raw.completed,
     });
     if (updated) {
@@ -696,6 +703,8 @@ function describePendingAction(userId: string, raw: RawAIAction, timeZone: strin
     const nextParts: string[] = [];
     if (newTitle) nextParts.push(newTitle);
     if (raw.priority) nextParts.push(`優先度=${raw.priority}`);
+    const rawDue = raw.dueDate !== undefined ? raw.dueDate : raw.due_date;
+    if (rawDue !== undefined) nextParts.push(rawDue ? `限期=${rawDue}` : '清除限期');
     if (raw.completed !== undefined) nextParts.push(raw.completed ? '已完成' : '未完成');
     return `• 修改待辦：${oldTitle} → ${nextParts.length > 0 ? nextParts.join('、') : '（欄位更新）'}`;
   }

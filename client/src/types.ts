@@ -28,6 +28,7 @@ export interface TodoItem {
   title: string;
   notes: string;
   priority: 'high' | 'normal' | 'low';
+  dueDate: string | null;
   completed: boolean;
   source: 'whatsapp' | 'web' | 'simulator';
   createdAt: string;

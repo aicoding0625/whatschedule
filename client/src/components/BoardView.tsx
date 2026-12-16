@@ -100,6 +100,28 @@ function formatEventTimeLabel(ev: CalendarEvent): string {
   return `${sMd} ${formatTime(ev.startTime)} – ${eMd} ${formatTime(ev.endTime)}`;
 }
 
+function getTodoDueBadge(
+  dueDate: string | null | undefined,
+  todayKey: string
+): { label: string; bg: string; color: string } | null {
+  if (!dueDate || !dueDate.trim()) return null;
+  const raw = dueDate.trim();
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}:\d{2}))?/);
+  if (!m) {
+    return { label: `限期 ${raw}`, bg: '#f1f5f9', color: '#475569' };
+  }
+  const dayKey = `${m[1]}-${m[2]}-${m[3]}`;
+  const md = `${m[2]}/${m[3]}`;
+  const timePart = m[4] ? ` ${m[4]}` : '';
+  if (dayKey < todayKey) {
+    return { label: `⚠️ 逾期 ${md}${timePart}`, bg: '#fee2e2', color: '#b91c1c' };
+  }
+  if (dayKey === todayKey) {
+    return { label: `⏰ 今天到期${timePart}`, bg: '#fef3c7', color: '#b45309' };
+  }
+  return { label: `限期 ${md}${timePart}`, bg: '#e0f2fe', color: '#0369a1' };
+}
+
 export function BoardView() {
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -476,17 +498,30 @@ export function BoardView() {
               {openTodos.length === 0 ? (
                 <div className="empty-state">目前沒有未完成的待辦事項 ✨</div>
               ) : (
-                openTodos.map((t) => (
-                  <div key={t.id} className="board-todo-row">
-                    <span className="board-todo-bullet">
-                      {t.priority === 'high' ? '🔴' : '⬜'}
-                    </span>
-                    <div className="board-event-content">
-                      <div className="board-event-title">{t.title}</div>
-                      {t.notes && <div className="board-event-desc">{t.notes}</div>}
+                openTodos.map((t) => {
+                  const dueBadge = getTodoDueBadge(t.dueDate, todayKey);
+                  return (
+                    <div key={t.id} className="board-todo-row">
+                      <span className="board-todo-bullet">
+                        {t.priority === 'high' ? '🔴' : '⬜'}
+                      </span>
+                      <div className="board-event-content">
+                        <div className="board-event-title">
+                          <span>{t.title}</span>
+                          {dueBadge && (
+                            <span
+                              className="badge"
+                              style={{ background: dueBadge.bg, color: dueBadge.color }}
+                            >
+                              {dueBadge.label}
+                            </span>
+                          )}
+                        </div>
+                        {t.notes && <div className="board-event-desc">{t.notes}</div>}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

@@ -159,7 +159,15 @@ export function buildDigestMessage(
   if (openTodos.length > 0) {
     const todoText = openTodos
       .slice(0, 15)
-      .map((t) => `${t.priority === 'high' ? '🔴' : '⬜'} ${t.title}`)
+      .map((t) => {
+        let dueSuffix = '';
+        if (t.dueDate) {
+          const dueDay = t.dueDate.slice(0, 10);
+          const isOverdue = /^\d{4}-\d{2}-\d{2}$/.test(dueDay) && dueDay < local.dateStr;
+          dueSuffix = isOverdue ? `（⚠️ 已逾期 ${t.dueDate}）` : `（限期 ${t.dueDate}）`;
+        }
+        return `${t.priority === 'high' ? '🔴' : '⬜'} ${t.title}${dueSuffix}`;
+      })
       .join('\n');
     body += `\n\n📝 未完成待辦事項（共 ${openTodos.length} 項）：\n${todoText}`;
   }
