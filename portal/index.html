@@ -38,9 +38,9 @@
         </p>
       </div>
       <div class="card">
-        <h3>🖱️ 零黑底白字終端機</h3>
+        <h3>🚀 免費 GCP 或免終端機 PaaS</h3>
         <p>
-          採用標準 Docker 與 PaaS 一鍵樣板（Zeabur／Railway），自動配發免費 HTTPS 與持久儲存卷，無需 SSH 或手動設定防火牆。
+          推薦使用 Google Cloud 免費機（免費，只需貼一行指令，遇問題可找 AI 幫忙）；也提供 Zeabur／Railway PaaS（收月費，UI 齊全、設置簡單），兩種皆自動配發 HTTPS。
         </p>
       </div>
       <div class="card">
@@ -69,10 +69,10 @@
       <article class="step">
         <div class="step-header">
           <div class="step-num">2</div>
-          <h3>選擇部署方式：PaaS 一鍵部署（免終端機）或 GCP 免費機（$0）</h3>
+          <h3>選擇部署方式：Google Cloud 免費機（推薦）或 PaaS（收月費）</h3>
         </div>
         <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-          為避免 WhatsApp 連線被休眠斷線，<strong>請選擇常駐容器與持久卷（<code>/app/data</code>）方案</strong>。可依自己的預算與習慣二選一：
+          為避免 WhatsApp 連線被休眠斷線，<strong>請選擇常駐容器與持久卷（<code>/app/data</code>）方案</strong>。預設推薦免費的 <strong>Google Cloud</strong>；若不想碰 Terminal 則可選 <strong>PaaS</strong>：
         </p>
         <table>
           <thead>
@@ -84,7 +84,12 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>Zeabur（PaaS 首選）</strong></td>
+              <td><strong>Google Cloud 免費機（推薦）</strong></td>
+              <td><strong>免費（US$0 / 月）</strong></td>
+              <td><strong>免費，但要碰少量 Terminal 貼指令跑，遇問題可找 AI 幫忙</strong>；使用 Always Free <code>e2-micro</code>（選 <code>us-west1</code> 等美國區），同樣執行新版 Docker 映像並自動配發 HTTPS。</td>
+            </tr>
+            <tr>
+              <td><strong>Zeabur（PaaS 選項）</strong></td>
               <td>收月費（Dev Plan 約 US$5 / 月）</td>
               <td><strong>UI 齊全、設置簡單</strong>（完全免終端機）；全中文介面、掛載 <code>/app/data</code> 卷自動啟用「先停舊再起新」防 WhatsApp 互踢，自動配發 HTTPS 網址。</td>
             </tr>
@@ -93,15 +98,19 @@
               <td>收月費（Hobby Plan 約 US$5 / 月）</td>
               <td><strong>UI 齊全、設置簡單</strong>（完全免終端機）；原生支援本專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載 Volume 至 <code>/app/data</code> 即可常駐。</td>
             </tr>
-            <tr>
-              <td><strong>Google Cloud 免費機</strong></td>
-              <td><strong>免費（US$0 / 月）</strong></td>
-              <td><strong>免費，但要碰少量 Terminal 貼指令跑，遇問題可找 AI 幫忙</strong>；使用 Always Free <code>e2-micro</code>（選 <code>us-west1</code> 等美國區），同樣執行新版 Docker 映像並自動配發 HTTPS。</td>
-            </tr>
           </tbody>
         </table>
 
-        <p style="color:#f1f5f9;font-weight:600;margin:14px 0 6px;">選項 A｜PaaS 一鍵部署（收月費，但 UI 齊全、設置簡單）</p>
+        <p style="color:#6ee7b7;font-weight:700;margin:16px 0 6px;">選項 A（推薦）｜Google Cloud 免費機（免費，但要碰少量 Terminal 貼指令跑，遇問題可找 AI 幫忙）</p>
+        <ol>
+          <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建，免本機安裝任何工具）。</li>
+          <li>貼上並執行以下一行指令，依提示輸入至少 8 碼的擁有者密碼（腳本會自動開 <code>us-west1-b</code> 免費 <code>e2-micro</code>、僅開 80/443 埠、拉取最新版 Docker 映像並設定 Caddy 自動 HTTPS）：
+            <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/wtscheduler/main/scripts/gcp-docker-deploy.sh | bash</pre>
+          </li>
+          <li>約等 2～3 分鐘，直接開啟終端機顯示的 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定。</li>
+        </ol>
+
+        <p style="color:#f1f5f9;font-weight:600;margin:18px 0 6px;">選項 B｜PaaS 一鍵部署：Zeabur／Railway（收月費，但 UI 齊全、設置簡單）</p>
         <ol>
           <li>在 Zeabur 或 Railway 匯入 <a href="https://github.com/aicoding0625/wtscheduler" target="_blank" rel="noreferrer">Wtscheduler GitHub 儲存庫</a> 或使用 <code>zeabur-template.yaml</code>。</li>
           <li>在環境變數填入：
@@ -113,17 +122,6 @@
           </li>
           <li>確認已掛載持久儲存卷至 <code>/app/data</code>，按下部署，約 1～2 分鐘即獲得專屬 HTTPS 網址。</li>
         </ol>
-
-        <details style="margin-top:14px;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:12px 16px;">
-          <summary style="cursor:pointer;font-weight:600;color:#7dd3fc;">選項 B｜Google Cloud（免費，但要碰少量 Terminal 貼指令跑，遇問題可找 AI 幫忙，點此展開）</summary>
-          <ol style="margin-top:10px;">
-            <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建，免本機安裝工具）。</li>
-            <li>貼上並執行以下指令，依提示輸入至少 8 碼的擁有者密碼（腳本會自動開 <code>us-west1-b</code> 免費 <code>e2-micro</code>、僅開 80/443 埠、拉取最新版 Docker 映像並設定 Caddy 自動 HTTPS）：
-              <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/wtscheduler/main/scripts/gcp-docker-deploy.sh | bash</pre>
-            </li>
-            <li>約等 2～3 分鐘，直接開啟終端機顯示的 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定。</li>
-          </ol>
-        </details>
       </article>
 
       <article class="step">
