@@ -155,7 +155,7 @@ export function App() {
   const handleShareToFriend = async () => {
     const shareText =
       '我在用 WhatSchedule 管理行程和待辦，超方便！\n' +
-      '直接在 WhatsApp 打字或丟一張截圖，AI 就會自動記好行程、設定提醒和待辦限期，還會同步手機鎖屏通知，資料全部留在自己的空間。\n' +
+      '直接在 WhatsApp 打字或丟一張截圖，AI 就會自動記好行程、設定提醒和待辦限期，還會同步手機鎖屏通知。\n' +
       '免費自架教學：https://whatschedule.aicoding0625.com';
     try {
       if (navigator.clipboard?.writeText) {
