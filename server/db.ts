@@ -244,6 +244,15 @@ export function getUserById(userId: string): User | null {
   return row ? mapUser(row) : null;
 }
 
+export function getUserByUsername(username: string): User | null {
+  const cleanUsername = username.trim().toLowerCase();
+  if (!cleanUsername) return null;
+  const row = db
+    .prepare<unknown[], UserRow>(`SELECT * FROM users WHERE username = ?`)
+    .get(cleanUsername);
+  return row ? mapUser(row) : null;
+}
+
 export function countUsers(): number {
   const row = db.prepare<unknown[], { cnt: number }>(`SELECT COUNT(*) as cnt FROM users`).get();
   return row?.cnt ?? 0;
@@ -317,6 +326,19 @@ export function changeUserPassword(
   }
   if (!verifyPassword(currentPassword, row.password_hash)) {
     throw new Error('目前密碼不正確');
+  }
+  const nextHash = hashPassword(newPassword);
+  db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(nextHash, userId);
+  deleteSessionsByUserId(userId);
+}
+
+export function resetUserPasswordById(userId: string, newPassword: string): void {
+  if (newPassword.length < 8) {
+    throw new Error('新密碼長度至少需 8 個字元');
+  }
+  const row = db.prepare<unknown[], UserRow>(`SELECT * FROM users WHERE id = ?`).get(userId);
+  if (!row) {
+    throw new Error('找不到帳號');
   }
   const nextHash = hashPassword(newPassword);
   db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(nextHash, userId);

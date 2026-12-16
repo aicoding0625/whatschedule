@@ -9,13 +9,26 @@ interface Props {
 
 export function AuthScreen({ onAuthed }: Props) {
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSentMsg, setOtpSentMsg] = useState<string | null>(null);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [displayName, setDisplayName] = useState('');
   const [setupCode, setSetupCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [otpCooldown]);
 
   useEffect(() => {
     api
@@ -30,9 +43,49 @@ export function AuthScreen({ onAuthed }: Props) {
   const registrationOpen = authConfig ? authConfig.registrationOpen : false;
   const setupRequired = Boolean(authConfig?.setupRequired);
 
+  const handleSendOtp = async () => {
+    if (!username.trim()) {
+      setError('請先輸入你的帳號名稱');
+      return;
+    }
+    setError(null);
+    setOtpSentMsg(null);
+    setOtpBusy(true);
+    try {
+      const res = await api.requestPasswordResetOtp(username.trim());
+      setOtpSentMsg(res.message || '驗證碼已發送到你的 WhatsApp 聊天室（5 分鐘內有效）');
+      setOtpCooldown(res.cooldownSec || 60);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '發送驗證碼失敗');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (mode === 'forgot') {
+      if (password !== confirmPassword) {
+        setError('兩次輸入的新密碼不一致');
+        return;
+      }
+      setLoading(true);
+      try {
+        const user = await api.resetPasswordWithOtp({
+          username: username.trim(),
+          otp: otp.trim(),
+          newPassword: password,
+        });
+        onAuthed(user);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '重設密碼失敗');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     setLoading(true);
     try {
       const user =
@@ -182,24 +235,152 @@ export function AuthScreen({ onAuthed }: Props) {
             </div>
           )}
 
+          {mode === 'forgot' && (
+            <>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-wa btn-sm"
+                  disabled={otpBusy || otpCooldown > 0 || !username.trim()}
+                  onClick={handleSendOtp}
+                >
+                  {otpBusy
+                    ? '發送中...'
+                    : otpCooldown > 0
+                      ? `重新發送（${otpCooldown} 秒）`
+                      : '發送 WhatsApp 驗證碼'}
+                </button>
+              </div>
+              {otpSentMsg && (
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    color: '#166534',
+                    background: '#f0fdf4',
+                    border: '1px solid #bbf7d0',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                  }}
+                >
+                  {otpSentMsg}
+                </div>
+              )}
+              <div className="field">
+                <label>
+                  <KeyRound size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
+                  6 位數 WhatsApp 驗證碼
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="請輸入收到的 6 位數驗證碼"
+                  required
+                />
+              </div>
+            </>
+          )}
+
           <div className="field">
             <label>
               <Lock size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-              密碼
+              {mode === 'forgot' ? '新密碼' : '密碼'}
             </label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === 'register' ? '至少 8 個字元' : '請輸入密碼'}
+              placeholder={mode === 'login' ? '請輸入密碼' : '至少 8 個字元'}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', padding: 10 }} disabled={loading}>
-            {loading ? '處理中...' : mode === 'login' ? '登入' : '建立擁有者並登入'}
+          {mode === 'forgot' && (
+            <div className="field">
+              <label>
+                <Lock size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
+                再次輸入新密碼
+              </label>
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="請再次輸入新密碼"
+                autoComplete="new-password"
+                required
+              />
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            style={{ width: '100%', padding: 10 }}
+            disabled={loading || (mode === 'forgot' && (otp.length !== 6 || password.length < 8 || password !== confirmPassword))}
+          >
+            {loading
+              ? '處理中...'
+              : mode === 'login'
+                ? '登入'
+                : mode === 'forgot'
+                  ? '重設密碼並登入'
+                  : '建立擁有者並登入'}
           </button>
+
+          {mode === 'login' && (
+            <div style={{ textAlign: 'center', marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('forgot');
+                  setError(null);
+                  setOtpSentMsg(null);
+                  setPassword('');
+                  setConfirmPassword('');
+                  setOtp('');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#2563eb',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                忘記密碼？透過 WhatsApp 驗證碼重設
+              </button>
+            </div>
+          )}
+
+          {mode === 'forgot' && (
+            <div style={{ textAlign: 'center', marginTop: 4 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError(null);
+                  setOtpSentMsg(null);
+                  setPassword('');
+                  setConfirmPassword('');
+                  setOtp('');
+                }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#64748b',
+                  fontSize: 13,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                返回登入
+              </button>
+            </div>
+          )}
         </form>
         )}
 

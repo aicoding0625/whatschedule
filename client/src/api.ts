@@ -54,6 +54,19 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  requestPasswordResetOtp: (username: string) =>
+    request<{ ok: boolean; cooldownSec?: number; message?: string }>(
+      '/api/auth/forgot-password/request',
+      {
+        method: 'POST',
+        body: JSON.stringify({ username }),
+      }
+    ),
+  resetPasswordWithOtp: (payload: { username: string; otp: string; newPassword: string }) =>
+    request<{ ok: boolean; user: User }>('/api/auth/forgot-password/reset', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }).then((r) => r.user),
   importBackup: async (file: File): Promise<{ ok: boolean; message?: string }> => {
     const res = await fetch('/api/backup/import', {
       method: 'POST',

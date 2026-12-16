@@ -3,6 +3,7 @@ import Database from 'better-sqlite3';
 import cors from 'cors';
 import express, { type Response } from 'express';
 import { execFile } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,16 +39,20 @@ import {
   getMaskedSettings,
   getSettings,
   getUserById,
+  getUserByUsername,
+  hashPassword,
   isMaskedSecret,
   listEvents,
   listRecentMessages,
   listTodos,
   logMessage,
+  resetUserPasswordById,
   setRawSettingValue,
   updateEvent,
   updateSettings,
   updateTodo,
   upsertPushSubscription,
+  verifyPassword,
 } from './db.js';
 
 const execFileAsync = promisify(execFile);
@@ -276,6 +281,120 @@ app.post('/api/auth/logout', requireAuth, (req: AuthedRequest, res) => {
 
 app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
   res.json({ user: req.user });
+});
+
+// --- Forgot Password via WhatsApp 6-digit OTP ---
+interface PasswordResetOtpEntry {
+  otpHash: string;
+  expiresAt: number;
+  cooldownUntil: number;
+  attempts: number;
+}
+const passwordResetOtps = new Map<string, PasswordResetOtpEntry>();
+
+app.post('/api/auth/forgot-password/request', authRateLimit, async (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+  if (!username) {
+    res.status(400).json({ error: '請輸入要重設密碼的帳號名稱' });
+    return;
+  }
+
+  const user = getUserByUsername(username);
+  if (!user) {
+    res.status(400).json({ error: '找不到此帳號，請確認帳號名稱是否正確' });
+    return;
+  }
+
+  const now = Date.now();
+  const existing = passwordResetOtps.get(user.id);
+  if (existing && now < existing.cooldownUntil) {
+    const remain = Math.ceil((existing.cooldownUntil - now) / 1000);
+    res.status(429).json({ error: `請等待 ${remain} 秒後再重新發送驗證碼` });
+    return;
+  }
+
+  const session = whatsappPool.getSession(user.id);
+  if (session.getStatus().state !== 'connected') {
+    res.status(400).json({
+      error:
+        '此帳號的 WhatsApp 目前未連線，無法寄送驗證碼。請改用環境變數 RESET_OWNER_PASSWORD 重設密碼。',
+    });
+    return;
+  }
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const sent = await session.sendToSelf(
+    `🔐 WhatSchedule 密碼重設驗證碼：${otp}\n（5 分鐘內有效，若非本人操作請忽略此訊息）`
+  );
+  if (!sent) {
+    res.status(500).json({ error: '無法傳送 WhatsApp 驗證碼，請稍後再試' });
+    return;
+  }
+
+  passwordResetOtps.set(user.id, {
+    otpHash: hashPassword(otp),
+    expiresAt: now + 5 * 60 * 1000,
+    cooldownUntil: now + 60 * 1000,
+    attempts: 0,
+  });
+
+  res.json({
+    ok: true,
+    cooldownSec: 60,
+    message: '已發送 6 位數驗證碼至你的 WhatsApp 聊天室（5 分鐘內有效）',
+  });
+});
+
+app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!username || !otp || !newPassword) {
+    res.status(400).json({ error: '請填寫帳號、6 位數驗證碼與新密碼' });
+    return;
+  }
+  if (newPassword.length < 8) {
+    res.status(400).json({ error: '新密碼長度至少需 8 個字元' });
+    return;
+  }
+
+  const user = getUserByUsername(username);
+  if (!user) {
+    res.status(400).json({ error: '驗證碼無效或已過期' });
+    return;
+  }
+
+  const entry = passwordResetOtps.get(user.id);
+  if (!entry || Date.now() > entry.expiresAt) {
+    passwordResetOtps.delete(user.id);
+    res.status(400).json({ error: '驗證碼已過期或不存在，請重新發送' });
+    return;
+  }
+
+  if (entry.attempts >= 5) {
+    passwordResetOtps.delete(user.id);
+    res.status(400).json({ error: '錯誤次數過多，驗證碼已作廢，請重新發送' });
+    return;
+  }
+
+  if (!verifyPassword(otp, entry.otpHash)) {
+    entry.attempts += 1;
+    const remain = Math.max(0, 5 - entry.attempts);
+    if (remain === 0) {
+      passwordResetOtps.delete(user.id);
+      res.status(400).json({ error: '錯誤次數過多，驗證碼已作廢，請重新發送' });
+      return;
+    }
+    res.status(400).json({ error: `驗證碼不正確（剩餘 ${remain} 次機會）` });
+    return;
+  }
+
+  passwordResetOtps.delete(user.id);
+  resetUserPasswordById(user.id, newPassword);
+  const session = createSession(user.id);
+  setSessionCookie(req, res, session.token);
+  res.json({ ok: true, user });
 });
 
 // --- SSE Stream (authenticated per user) ---

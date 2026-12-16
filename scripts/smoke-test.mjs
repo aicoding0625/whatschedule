@@ -141,6 +141,21 @@ try {
   const updUnauth = await fetch(`${srv.base}/api/system/self-update`, { method: 'POST' });
   assert(updUnauth.status === 401, '/api/system/self-update requires owner session auth');
 
+  // Forgot password via WhatsApp OTP validation
+  const otpReqOffline = await fetch(`${srv.base}/api/auth/forgot-password/request`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'owner' }),
+  });
+  assert(otpReqOffline.status === 400, 'Forgot-password OTP request returns 400 when WhatsApp disconnected');
+
+  const otpResetBad = await fetch(`${srv.base}/api/auth/forgot-password/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'owner', otp: '123456', newPassword: 'newpassword99' }),
+  });
+  assert(otpResetBad.status === 400, 'Forgot-password OTP reset rejects invalid/missing OTP (400)');
+
   const pushSt1 = await fetch(`${srv.base}/api/push/status`, {
     headers: { Cookie: cookie1 },
   }).then((r) => r.json());

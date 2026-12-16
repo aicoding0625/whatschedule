@@ -146,7 +146,7 @@ chmod 600 .env</pre>
       <details class="faq">
         <summary>🔑 忘記登入密碼怎麼辦？</summary>
         <div class="faq-body">
-          在你的部署環境變數（或 <code>.env</code>）中新增 <code>RESET_OWNER_PASSWORD=你的新密碼</code>（至少 8 碼）並重啟服務，即可重設密碼並自動登出舊裝置。
+          若 WhatsApp 已連線，直接在登入頁點「<strong>忘記密碼？透過 WhatsApp 驗證碼重設</strong>」，即可收到 6 位數驗證碼立即重設密碼；若 WhatsApp 當下未連線，則可在部署環境變數（或 <code>.env</code>）新增 <code>RESET_OWNER_PASSWORD=你的新密碼</code>（至少 8 碼）並重啟服務。
         </div>
       </details>
 
