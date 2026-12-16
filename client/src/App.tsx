@@ -267,7 +267,7 @@ export function App() {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
                 <Sparkles size={17} color="#2563eb" />
-                AI 助理設定（OpenRouter 推薦）
+                AI 助理設定（OpenRouter）
               </div>
               {aiConfigured ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: '#15803d', fontWeight: 600 }}>

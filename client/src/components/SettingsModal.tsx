@@ -9,87 +9,18 @@ interface Props {
   onSave: (next: Partial<AppSettings>) => Promise<void>;
 }
 
-interface Preset {
-  id: string;
-  label: string;
-  badge: string;
-  provider: 'gemini' | 'openai';
-  baseUrl?: string;
-  model: string;
-  keyUrl: string;
-  hint: string;
-}
-
-const PRESETS: Preset[] = [
-  {
-    id: 'openrouter',
-    label: 'OpenRouter（推薦）',
-    badge: '香港直連・支援看圖',
-    provider: 'openai',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'qwen/qwen3-vl-235b-a22b-instruct',
-    keyUrl: 'https://openrouter.ai/keys',
-    hint: '預設一條路推薦！不受香港地區限制，高性價比視覺模型可直接看懂手機截圖並精準排程。',
-  },
-  {
-    id: 'groq',
-    label: 'Groq',
-    badge: '超快免費',
-    provider: 'openai',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    model: 'llama-3.3-70b-versatile',
-    keyUrl: 'https://console.groq.com/keys',
-    hint: '速度極快且免費額度大方，支援 Llama / Qwen 等模型。',
-  },
-  {
-    id: 'bigmodel',
-    label: '智譜 BigModel',
-    badge: '免費中文強',
-    provider: 'openai',
-    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
-    model: 'glm-4-flash',
-    keyUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
-    hint: 'glm-4-flash 為免費模型，中文日期與口語理解非常穩定。',
-  },
-  {
-    id: 'deepseek',
-    label: 'DeepSeek',
-    badge: '中文精準',
-    provider: 'openai',
-    baseUrl: 'https://api.deepseek.com/v1',
-    model: 'deepseek-chat',
-    keyUrl: 'https://platform.deepseek.com/api_keys',
-    hint: '香港直連，中文排程準確率高且費用極低。',
-  },
-  {
-    id: 'gemini',
-    label: 'Google Gemini',
-    badge: '需非受限地區',
-    provider: 'gemini',
-    model: 'gemini-2.5-flash',
-    keyUrl: 'https://aistudio.google.com/apikey',
-    hint: 'Google AI Studio 免費額度（部分地區如香港受限，需改用其他服務或代理）。',
-  },
-];
-
-function detectPresetId(form: AppSettings): string {
-  if (form.aiProvider === 'gemini') return 'gemini';
-  const url = form.openaiBaseUrl.toLowerCase();
-  if (url.includes('openrouter.ai')) return 'openrouter';
-  if (url.includes('groq.com')) return 'groq';
-  if (url.includes('bigmodel.cn')) return 'bigmodel';
-  if (url.includes('deepseek.com')) return 'deepseek';
-  return 'custom';
-}
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
 export function SettingsModal({ settings, onClose, onSave }: Props) {
   const [form, setForm] = useState<AppSettings>({
     ...settings,
+    aiProvider: 'openai',
+    openaiBaseUrl: settings.openaiBaseUrl?.trim() || OPENROUTER_BASE_URL,
+    openaiModel: settings.openaiModel?.trim() || 'qwen/qwen3-vl-235b-a22b-instruct',
     geminiApiKey: '',
     openaiApiKey: '',
     icloudAppPassword: '',
   });
-  const [activePresetId, setActivePresetId] = useState<string>(() => detectPresetId(settings));
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -242,27 +173,6 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
     }
   };
 
-  const activePreset = PRESETS.find((p) => p.id === activePresetId);
-
-  const applyPreset = (preset: Preset) => {
-    setActivePresetId(preset.id);
-    setTestResult(null);
-    if (preset.provider === 'gemini') {
-      setForm((prev) => ({
-        ...prev,
-        aiProvider: 'gemini',
-        geminiModel: preset.model,
-      }));
-    } else {
-      setForm((prev) => ({
-        ...prev,
-        aiProvider: 'openai',
-        openaiBaseUrl: preset.baseUrl || prev.openaiBaseUrl,
-        openaiModel: preset.model,
-      }));
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -403,121 +313,70 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
             <div className="field">
               <label>
                 <Sparkles size={13} style={{ verticalAlign: -2, marginRight: 4 }} />
-                一鍵選擇 AI 服務（自動填入網址與模型）
+                AI 服務設定（統一使用 OpenRouter）
               </label>
-              <div className="preset-grid">
-                {PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`preset-btn ${activePresetId === p.id ? 'active' : ''}`}
-                    onClick={() => applyPreset(p)}
-                  >
-                    <span className="preset-name">{p.label}</span>
-                    <span className="preset-badge">{p.badge}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {activePreset && (
               <div className="byok-guide">
-                <div style={{ fontSize: 12.5, color: '#1e3a8a' }}>{activePreset.hint}</div>
+                <div style={{ fontSize: 12.5, color: '#1e3a8a', lineHeight: 1.55 }}>
+                  統一透過 <strong>OpenRouter</strong> 接入 AI（香港、台灣與全球皆可直連，支援看懂截圖排程）。
+                  <br />
+                  • <strong>付費模型</strong>（推薦，例如 <code>qwen/qwen3-vl-235b-a22b-instruct</code>）：穩定不排隊、看圖與中文排程最準，按用量計費。
+                  <br />
+                  • <strong>免費模型</strong>（名稱含 <code>:free</code>）：可零成本試用，但有頻率與額度限制。
+                  <br />
+                  ※ 實際免費額度、收費標準與可用模型清單一律以{' '}
+                  <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">
+                    OpenRouter 官方網站
+                  </a>{' '}
+                  為準。
+                </div>
                 <a
-                  href={activePreset.keyUrl}
+                  href="https://openrouter.ai/keys"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-sm"
                   style={{ textDecoration: 'none', alignSelf: 'flex-start' }}
                 >
-                  <ExternalLink size={14} /> 前往 {activePreset.label} 取得 API Key
+                  <ExternalLink size={14} /> 前往 OpenRouter 取得 API Key
                 </a>
               </div>
-            )}
+            </div>
 
-            {form.aiProvider === 'gemini' ? (
-              <>
-                <div className="field">
-                  <label>
-                    Gemini API Key{' '}
-                    {settings.hasGeminiApiKey && (
-                      <span style={{ fontSize: 12, color: '#15803d', fontWeight: 500 }}>
-                        （已設定：{settings.geminiApiKey}）
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    type="password"
-                    value={form.geminiApiKey}
-                    onChange={(e) => {
-                      setForm({ ...form, geminiApiKey: e.target.value });
-                      setTestResult(null);
-                    }}
-                    placeholder={
-                      settings.hasGeminiApiKey ? '已安全儲存，留空代表不修改' : 'AIza...'
-                    }
-                  />
-                </div>
-                <div className="field">
-                  <label>Gemini 模型名稱</label>
-                  <input
-                    type="text"
-                    value={form.geminiModel}
-                    onChange={(e) => setForm({ ...form, geminiModel: e.target.value })}
-                    placeholder="gemini-2.5-flash"
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="field">
-                  <label>
-                    API Key{' '}
-                    {settings.hasOpenaiApiKey && (
-                      <span style={{ fontSize: 12, color: '#15803d', fontWeight: 500 }}>
-                        （已設定：{settings.openaiApiKey}）
-                      </span>
-                    )}
-                  </label>
-                  <input
-                    type="password"
-                    value={form.openaiApiKey}
-                    onChange={(e) => {
-                      setForm({ ...form, openaiApiKey: e.target.value });
-                      setTestResult(null);
-                    }}
-                    placeholder={
-                      settings.hasOpenaiApiKey
-                        ? '已安全儲存，留空代表不修改'
-                        : 'sk-or-... / sk-... / gsk_...'
-                    }
-                  />
-                </div>
-                <div className="field-row">
-                  <div className="field">
-                    <label>Base URL</label>
-                    <input
-                      type="text"
-                      value={form.openaiBaseUrl}
-                      onChange={(e) => {
-                        setForm({ ...form, openaiBaseUrl: e.target.value });
-                        setActivePresetId('custom');
-                      }}
-                      placeholder="https://openrouter.ai/api/v1"
-                    />
-                  </div>
-                  <div className="field">
-                    <label>模型名稱</label>
-                    <input
-                      type="text"
-                      value={form.openaiModel}
-                      onChange={(e) => setForm({ ...form, openaiModel: e.target.value })}
-                      placeholder="meta-llama/llama-3.3-70b-instruct:free"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
+            <div className="field">
+              <label>
+                OpenRouter API Key{' '}
+                {settings.hasOpenaiApiKey && (
+                  <span style={{ fontSize: 12, color: '#15803d', fontWeight: 500 }}>
+                    （已設定：{settings.openaiApiKey}）
+                  </span>
+                )}
+              </label>
+              <input
+                type="password"
+                value={form.openaiApiKey}
+                onChange={(e) => {
+                  setForm({
+                    ...form,
+                    aiProvider: 'openai',
+                    openaiBaseUrl: OPENROUTER_BASE_URL,
+                    openaiApiKey: e.target.value,
+                  });
+                  setTestResult(null);
+                }}
+                placeholder={
+                  settings.hasOpenaiApiKey ? '已安全儲存，留空代表不修改' : 'sk-or-v1-...'
+                }
+              />
+            </div>
+
+            <div className="field">
+              <label>OpenRouter 模型名稱（可於官方 Models 頁複製貼上）</label>
+              <input
+                type="text"
+                value={form.openaiModel}
+                onChange={(e) => setForm({ ...form, openaiModel: e.target.value })}
+                placeholder="qwen/qwen3-vl-235b-a22b-instruct"
+              />
+            </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <button
