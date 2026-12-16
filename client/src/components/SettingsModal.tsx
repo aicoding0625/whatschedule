@@ -90,6 +90,86 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; message: string } | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updatingApp, setUpdatingApp] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{
+    currentCommit: string | null;
+    latestCommit: string | null;
+    latestMessage: string | null;
+    hasUpdate: boolean;
+    isDocker: boolean;
+    canSelfUpdate: boolean;
+    updating: boolean;
+    lastError: string | null;
+  } | null>(null);
+  const [updateMsg, setUpdateMsg] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleCheckUpdate = async () => {
+    setUpdateChecking(true);
+    setUpdateMsg(null);
+    try {
+      const st = await api.getUpdateStatus();
+      setUpdateInfo(st);
+      if (st.lastError) {
+        setUpdateMsg({ ok: false, message: `上次更新失敗：${st.lastError}` });
+      }
+    } catch (err) {
+      setUpdateMsg({ ok: false, message: err instanceof Error ? err.message : '檢查更新失敗' });
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    if (section === 'account') {
+      handleCheckUpdate().catch(() => {});
+    }
+  }, [section]);
+
+  const handleSelfUpdate = async () => {
+    if (!window.confirm('確定要立即下載並更新至最新版嗎？（會完整保留所有行程、設定與 WhatsApp 連線，過程約 30～60 秒後自動重啟）')) {
+      return;
+    }
+    setUpdatingApp(true);
+    setUpdateMsg(null);
+    try {
+      const res = await api.triggerSelfUpdate();
+      setUpdateMsg({ ok: true, message: res.message || '更新中，約 30～60 秒後自動重新整理...' });
+      // Poll until server restarts and comes back healthy
+      let sawDown = false;
+      const startedAt = Date.now();
+      const poll = setInterval(async () => {
+        if (Date.now() - startedAt > 240_000) {
+          clearInterval(poll);
+          setUpdatingApp(false);
+          return;
+        }
+        try {
+          const r = await fetch('/api/health', { cache: 'no-store' });
+          if (r.ok && sawDown) {
+            clearInterval(poll);
+            window.location.reload();
+          } else if (r.ok && Date.now() - startedAt > 25_000) {
+            const st = await api.getUpdateStatus().catch(() => null);
+            if (st && !st.updating) {
+              clearInterval(poll);
+              if (st.lastError) {
+                setUpdatingApp(false);
+                setUpdateMsg({ ok: false, message: `更新失敗：${st.lastError}` });
+              } else {
+                window.location.reload();
+              }
+            }
+          }
+        } catch {
+          sawDown = true;
+        }
+      }, 3000);
+    } catch (err) {
+      setUpdateMsg({ ok: false, message: err instanceof Error ? err.message : '線上更新失敗' });
+      setUpdatingApp(false);
+    }
+  };
 
   const handleEnablePush = async () => {
     setPushBusy(true);
@@ -1086,6 +1166,72 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                   }}
                 >
                   {backupMsg.message}
+                </div>
+              )}
+            </div>
+
+            <div className="field" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <RefreshCw size={15} color="#0284c7" />
+                系統版本與一鍵更新
+              </label>
+              <div style={{ fontSize: 12.5, color: '#475569', lineHeight: 1.55, marginBottom: 6 }}>
+                {updateInfo ? (
+                  <>
+                    目前版本：<code>{updateInfo.currentCommit || '未知'}</code>
+                    {' · '}
+                    最新版本：<code>{updateInfo.latestCommit || '查詢中'}</code>
+                    {updateInfo.hasUpdate ? (
+                      <span style={{ color: '#b45309', fontWeight: 600 }}>（有新版本可更新）</span>
+                    ) : updateInfo.latestCommit && updateInfo.currentCommit ? (
+                      <span style={{ color: '#15803d', fontWeight: 600 }}>（已是最新）</span>
+                    ) : null}
+                    {updateInfo.latestMessage && (
+                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                        最新變更：{updateInfo.latestMessage}
+                      </div>
+                    )}
+                    {updateInfo.isDocker && (
+                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                        目前為 Docker 容器環境，請在雲端平台點擊 Redeploy 或重跑部署腳本升級（不刪資料）。
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  '可從官方 GitHub 檢查並一鍵更新至最新版（完整保留資料與 WhatsApp 連線）。'
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={updateChecking || updatingApp}
+                  onClick={handleCheckUpdate}
+                >
+                  <RefreshCw size={14} className={updateChecking ? 'spin' : ''} />
+                  {updateChecking ? '檢查中...' : '檢查更新'}
+                </button>
+                {(!updateInfo || updateInfo.canSelfUpdate) && (
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={updatingApp}
+                    onClick={handleSelfUpdate}
+                  >
+                    <RefreshCw size={14} className={updatingApp ? 'spin' : ''} />
+                    {updatingApp ? '更新重啟中...' : '立即自動更新'}
+                  </button>
+                )}
+              </div>
+              {updateMsg && (
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    color: updateMsg.ok ? '#15803d' : '#b91c1c',
+                    marginTop: 6,
+                  }}
+                >
+                  {updateMsg.message}
                 </div>
               )}
             </div>

@@ -180,6 +180,24 @@ export const api = {
     request<{ ok: boolean; sent: number }>('/api/push/test', {
       method: 'POST',
     }),
+  getUpdateStatus: () =>
+    request<{
+      status: {
+        currentCommit: string | null;
+        latestCommit: string | null;
+        latestMessage: string | null;
+        latestDate: string | null;
+        hasUpdate: boolean;
+        isDocker: boolean;
+        canSelfUpdate: boolean;
+        updating: boolean;
+        lastError: string | null;
+      };
+    }>('/api/system/update-status').then((r) => r.status),
+  triggerSelfUpdate: () =>
+    request<{ ok: boolean; message: string }>('/api/system/self-update', {
+      method: 'POST',
+    }),
 
   listMessages: () =>
     request<{ messages: ChatMessageLog[] }>('/api/messages?limit=80').then((r) => r.messages),

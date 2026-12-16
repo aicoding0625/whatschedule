@@ -138,6 +138,9 @@ try {
   const pushUnauth = await fetch(`${srv.base}/api/push/status`);
   assert(pushUnauth.status === 401, '/api/push/status requires owner session auth');
 
+  const updUnauth = await fetch(`${srv.base}/api/system/self-update`, { method: 'POST' });
+  assert(updUnauth.status === 401, '/api/system/self-update requires owner session auth');
+
   const pushSt1 = await fetch(`${srv.base}/api/push/status`, {
     headers: { Cookie: cookie1 },
   }).then((r) => r.json());

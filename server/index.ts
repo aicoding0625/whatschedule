@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { processAssistantMessage, resolveCanonicalBaseUrl } from './ai.js';
+import { checkUpdateStatus, triggerSelfUpdate } from './updater.js';
 import { getVapidPublicKey, sendWebPushToUser } from './webpush.js';
 import {
   clearSessionCookie,
@@ -534,6 +535,24 @@ app.get('/api/system/info', requireAuth, (_req: AuthedRequest, res) => {
     mode: SINGLE_OWNER_MODE ? 'single-owner' : 'multi-user',
     dataDir: process.env.WHATSCHEDULE_DATA_DIR || process.env.WTSCHEDULER_DATA_DIR || 'data',
   });
+});
+
+app.get('/api/system/update-status', requireAuth, async (_req: AuthedRequest, res) => {
+  const status = await checkUpdateStatus();
+  res.json({ status });
+});
+
+app.post('/api/system/self-update', requireAuth, authRateLimit, (_req: AuthedRequest, res) => {
+  const result = triggerSelfUpdate(() => {
+    setTimeout(() => {
+      gracefulShutdown('SELF_UPDATE').catch(() => process.exit(0));
+    }, 400);
+  });
+  if (!result.started) {
+    res.status(400).json({ ok: false, error: result.message });
+    return;
+  }
+  res.json({ ok: true, message: result.message });
 });
 
 // --- WAL-Safe Backup Export & Restore (Owner-only) ---
