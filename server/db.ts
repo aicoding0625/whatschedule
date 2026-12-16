@@ -878,6 +878,7 @@ export function getSettings(userId: string): AppSettings {
     dailyDigestEnabled: saved.dailyDigestEnabled !== 'false',
     dailyTodayTimes: saved.dailyTodayTimes ?? '07:30,11:30,17:30',
     dailyTomorrowTimes: saved.dailyTomorrowTimes ?? '23:00',
+    ntfyUrl: saved.ntfyUrl ?? '',
     shortcutToken: getOrCreateShortcutToken(userId),
   };
 }

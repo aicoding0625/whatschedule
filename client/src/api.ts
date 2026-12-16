@@ -168,6 +168,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ mode }),
     }),
+  testNtfy: (ntfyUrl?: string) =>
+    request<{ ok: boolean }>('/api/ntfy/test', {
+      method: 'POST',
+      body: JSON.stringify({ ntfyUrl }),
+    }),
 
   listMessages: () =>
     request<{ messages: ChatMessageLog[] }>('/api/messages?limit=80').then((r) => r.messages),

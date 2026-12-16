@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { processAssistantMessage, resolveCanonicalBaseUrl } from './ai.js';
+import { sendNtfyMessage } from './ntfy.js';
 import {
   clearSessionCookie,
   requireAuth,
@@ -1058,10 +1059,38 @@ app.post('/api/digest/test', requireAuth, async (req: AuthedRequest, res) => {
     rawMode === 'next_week' ? 'next_week' : rawMode === 'tomorrow' ? 'tomorrow' : 'today';
   const ok = await sendDigestNow(req.user!.id, mode);
   if (!ok) {
-    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線，無法發送摘要' });
+    res.status(400).json({ ok: false, error: 'WhatsApp 尚未連線且未設定 ntfy，無法發送摘要' });
     return;
   }
   res.json({ ok: true, mode });
+});
+
+app.post('/api/ntfy/test', requireAuth, async (req: AuthedRequest, res) => {
+  const userId = req.user!.id;
+  const saved = getSettings(userId);
+  const rawTarget =
+    typeof req.body?.ntfyUrl === 'string' && req.body.ntfyUrl.trim()
+      ? req.body.ntfyUrl.trim()
+      : saved.ntfyUrl.trim();
+  if (!rawTarget) {
+    res.status(400).json({ ok: false, error: '請先填入 ntfy 私密頻道名稱或網址' });
+    return;
+  }
+  try {
+    await sendNtfyMessage(rawTarget, {
+      title: 'WhatSchedule 通知測試',
+      message: '手機推播已連線成功！之後的行程提醒與每日摘要都會同步通知你。',
+      click: `${resolveCanonicalBaseUrl(userId)}/board`,
+      priority: 3,
+      tags: ['white_check_mark'],
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'ntfy 測試推播失敗',
+    });
+  }
 });
 
 // --- Message Logs & Simulator Chat (per user) ---

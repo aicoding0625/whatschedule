@@ -35,6 +35,9 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
   const [googleStatus, setGoogleStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [digestBusy, setDigestBusy] = useState(false);
   const [digestStatus, setDigestStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [ntfyBusy, setNtfyBusy] = useState(false);
+  const [ntfyStatus, setNtfyStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const [copiedNtfy, setCopiedNtfy] = useState(false);
   const [copiedShortcutUrl, setCopiedShortcutUrl] = useState(false);
   const [copiedShortcutToken, setCopiedShortcutToken] = useState(false);
   const [boardLinkMsg, setBoardLinkMsg] = useState<{ ok: boolean; message: string } | null>(null);
@@ -48,6 +51,52 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMsg, setBackupMsg] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleGenerateNtfyTopic = async () => {
+    const bytes = new Uint8Array(8);
+    window.crypto.getRandomValues(bytes);
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const topic = `ws-${hex}`;
+    setForm((prev) => ({ ...prev, ntfyUrl: topic }));
+    setNtfyStatus(null);
+    try {
+      await navigator.clipboard.writeText(topic);
+      setCopiedNtfy(true);
+      setTimeout(() => setCopiedNtfy(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleCopyNtfyTopic = async () => {
+    const val = form.ntfyUrl.trim();
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopiedNtfy(true);
+      setTimeout(() => setCopiedNtfy(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleTestNtfy = async () => {
+    const target = form.ntfyUrl.trim();
+    if (!target) {
+      setNtfyStatus({ ok: false, message: '請先填入或產生 ntfy 私密頻道名稱' });
+      return;
+    }
+    setNtfyBusy(true);
+    setNtfyStatus(null);
+    try {
+      await api.testNtfy(target);
+      setNtfyStatus({ ok: true, message: '測試通知已送出！請確認手機 ntfy App 是否收到（記得按「儲存設定」）' });
+    } catch (err) {
+      setNtfyStatus({ ok: false, message: err instanceof Error ? err.message : '發送失敗' });
+    } finally {
+      setNtfyBusy(false);
+    }
+  };
 
   const handleChangePassword = async () => {
     setPwdBusy(true);
@@ -783,7 +832,7 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
             </details>
 
             <details className="settings-section">
-              <summary>🔔 每日定時 WhatsApp 行程摘要推播</summary>
+              <summary>🔔 每日定時摘要與手機鎖屏通知（ntfy）</summary>
               <div className="settings-section-body">
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -859,6 +908,72 @@ export function SettingsModal({ settings, onClose, onSave }: Props) {
                 </div>
               </>
             )}
+
+            <div className="field" style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Bell size={15} color="#0284c7" />
+                手機鎖屏推播通知（ntfy · iPhone / Android 免費免註冊）
+              </label>
+              <div className="byok-guide" style={{ background: '#f0f9ff', borderColor: '#bae6fd' }}>
+                <div style={{ fontSize: 12.5, color: '#0c4a6e' }}>
+                  因 WhatsApp 自己傳給自己不會彈通知，可搭配免費的 <strong>ntfy</strong> App 接收鎖屏推播：
+                  <br />
+                  1. 在手機下載免費 <strong>ntfy</strong> App（iPhone / Android 皆有，免註冊）
+                  <br />
+                  2. 點下方「產生隨機私密頻道」→ 在 ntfy App 訂閱該頻道名稱 → 點「發送測試通知」並儲存設定
+                </div>
+              </div>
+              <input
+                type="text"
+                value={form.ntfyUrl}
+                onChange={(e) => {
+                  setForm({ ...form, ntfyUrl: e.target.value });
+                  setNtfyStatus(null);
+                }}
+                placeholder="輸入私密頻道名（如 ws-9f3k2a8b）或完整自架 ntfy 網址"
+              />
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={handleGenerateNtfyTopic}
+                >
+                  產生隨機私密頻道
+                </button>
+                {form.ntfyUrl.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={handleCopyNtfyTopic}
+                  >
+                    {copiedNtfy ? <Check size={14} /> : <Copy size={14} />}
+                    {copiedNtfy ? '已複製' : '複製頻道'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={ntfyBusy || !form.ntfyUrl.trim()}
+                  onClick={handleTestNtfy}
+                >
+                  {ntfyBusy ? '發送中...' : '發送測試通知'}
+                </button>
+                {ntfyStatus && (
+                  <span
+                    style={{
+                      fontSize: 12.5,
+                      color: ntfyStatus.ok ? '#15803d' : '#b91c1c',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                    }}
+                  >
+                    {ntfyStatus.ok ? <CheckCircle2 size={15} /> : <XCircle size={15} />}
+                    {ntfyStatus.message}
+                  </span>
+                )}
+              </div>
+            </div>
 
               </div>
             </details>
