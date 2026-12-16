@@ -25,7 +25,7 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
   whatsapp: 'WhatsApp 監聽與群組設定',
   calendar: '行事曆同步設定',
   notify: '每日提醒與手機通知設定',
-  account: '帳號安全、備份與捷徑',
+  account: '其他設定',
 };
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';

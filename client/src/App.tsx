@@ -3,7 +3,6 @@ import {
   CalendarDays,
   CheckCircle2,
   Cloud,
-  Lock,
   LogOut,
   RefreshCw,
   Settings,
@@ -324,26 +323,16 @@ export function App() {
             </div>
             {boardMsg && <div style={{ fontSize: 12.5, color: '#334155' }}>{boardMsg}</div>}
           </div>
-
-          {/* Card 5: Account Security, Backup & Shortcut */}
-          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
-              <Lock size={17} color="#0f766e" />
-              帳號安全與備份
-            </div>
-            <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.6 }}>
-              <div>• 登入帳號：<code>@{user.username}</code></div>
-              <div>• 可在此修改密碼、匯出／還原資料備份與管理捷徑 Token</div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button className="btn btn-sm" onClick={() => setSettingsSection('account')}>
-                <Settings size={14} /> 設定
-              </button>
-            </div>
-          </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 8 }}>
+          <button
+            className="btn btn-sm"
+            onClick={() => setSettingsSection('account')}
+            title="密碼、備份與捷徑設定"
+          >
+            <Settings size={15} /> 其他設定
+          </button>
           <button className="btn btn-sm" onClick={handleLogout} title="登出帳號">
             <LogOut size={15} /> 登出
           </button>
