@@ -85,6 +85,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   const [groupsErr, setGroupsErr] = useState<string | null>(null);
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
   const [pwdBusy, setPwdBusy] = useState(false);
   const [pwdMsg, setPwdMsg] = useState<{ ok: boolean; message: string } | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -134,12 +135,17 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   };
 
   const handleChangePassword = async () => {
+    if (newPwd !== confirmPwd) {
+      setPwdMsg({ ok: false, message: '兩次輸入的新密碼不一致' });
+      return;
+    }
     setPwdBusy(true);
     setPwdMsg(null);
     try {
       const res = await api.changePassword(currentPwd, newPwd);
       setCurrentPwd('');
       setNewPwd('');
+      setConfirmPwd('');
       setPwdMsg({ ok: true, message: res.message || '密碼已更新' });
     } catch (err) {
       setPwdMsg({ ok: false, message: err instanceof Error ? err.message : '修改密碼失敗' });
@@ -990,27 +996,45 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 <Lock size={15} color="#0f766e" />
                 修改擁有者登入密碼（修改後會自動登出其他裝置）
               </label>
-              <div className="field-row">
-                <input
-                  type="password"
-                  value={currentPwd}
-                  onChange={(e) => setCurrentPwd(e.target.value)}
-                  placeholder="目前密碼"
-                  autoComplete="current-password"
-                />
+              <input
+                type="password"
+                value={currentPwd}
+                onChange={(e) => setCurrentPwd(e.target.value)}
+                placeholder="目前密碼"
+                autoComplete="current-password"
+              />
+              <div className="field-row" style={{ marginTop: 6 }}>
                 <input
                   type="password"
                   value={newPwd}
-                  onChange={(e) => setNewPwd(e.target.value)}
+                  onChange={(e) => {
+                    setNewPwd(e.target.value);
+                    setPwdMsg(null);
+                  }}
                   placeholder="新密碼（至少 8 碼）"
                   autoComplete="new-password"
                 />
+                <input
+                  type="password"
+                  value={confirmPwd}
+                  onChange={(e) => {
+                    setConfirmPwd(e.target.value);
+                    setPwdMsg(null);
+                  }}
+                  placeholder="再次輸入新密碼"
+                  autoComplete="new-password"
+                />
               </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
+              {confirmPwd && newPwd !== confirmPwd && (
+                <div style={{ fontSize: 12, color: '#b91c1c', marginTop: 4 }}>
+                  兩次輸入的新密碼不一致
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={pwdBusy || !currentPwd || newPwd.length < 8}
+                  disabled={pwdBusy || !currentPwd || newPwd.length < 8 || newPwd !== confirmPwd}
                   onClick={handleChangePassword}
                 >
                   {pwdBusy ? '更新中...' : '更新密碼'}
