@@ -69,10 +69,10 @@
       <article class="step">
         <div class="step-header">
           <div class="step-num">2</div>
-          <h3>選擇 PaaS 平台一鍵啟動（免終端機、自動 HTTPS）</h3>
+          <h3>選擇部署方式：PaaS 一鍵部署（免終端機）或 GCP 免費機（$0）</h3>
         </div>
         <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-          為避免 WhatsApp 連線被休眠斷線或雙重部署互踢，<strong>請務必選擇支援常駐容器與持久卷（<code>/app/data</code>）的方案</strong>：
+          為避免 WhatsApp 連線被休眠斷線，<strong>請選擇常駐容器與持久卷（<code>/app/data</code>）方案</strong>。一般使用者推薦 <strong>PaaS 一鍵部署（免終端機）</strong>；想完全免費（$0）的進階使用者可選 <strong>Google Cloud 免費機</strong>：
         </p>
         <table>
           <thead>
@@ -84,19 +84,26 @@
           </thead>
           <tbody>
             <tr>
-              <td><strong>Zeabur（首選）</strong></td>
+              <td><strong>Zeabur（免終端機首選）</strong></td>
               <td>Dev Plan 約 US$5 / 月</td>
-              <td>全中文介面、掛載 <code>/app/data</code> 卷自動啟用「先停舊再起新」防 WhatsApp 互踢、自動配發 <code>.zeabur.app</code> HTTPS 網址。</td>
+              <td>全中文介面、零終端機、掛載 <code>/app/data</code> 卷自動啟用「先停舊再起新」防 WhatsApp 互踢、自動配發 <code>.zeabur.app</code> HTTPS 網址。</td>
             </tr>
             <tr>
-              <td><strong>Railway（備案）</strong></td>
+              <td><strong>Railway（免終端機備案）</strong></td>
               <td>Hobby Plan 約 US$5 / 月</td>
-              <td>原生支援本專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載 Volume 至 <code>/app/data</code> 即可常駐。</td>
+              <td>零終端機、原生支援本專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載 Volume 至 <code>/app/data</code> 即可常駐。</td>
+            </tr>
+            <tr>
+              <td><strong>Google Cloud 免費機（進階 $0）</strong></td>
+              <td><strong>US$0 / 月</strong>（Always Free <code>e2-micro</code>）</td>
+              <td>永久免費額度（選 <code>us-west1</code> 等美國區），同樣執行新版 Docker 映像並自動配發 HTTPS，但需開 Cloud Shell 貼上一行指令。</td>
             </tr>
           </tbody>
         </table>
+
+        <p style="color:#f1f5f9;font-weight:600;margin:14px 0 6px;">選項 A｜PaaS 一鍵部署（Zeabur／Railway，完全不碰終端機）</p>
         <ol>
-          <li>在 Zeabur 或 Railway 匯入 Wtscheduler 樣板／Git 儲存庫。</li>
+          <li>在 Zeabur 或 Railway 匯入 <a href="https://github.com/aicoding0625/wtscheduler" target="_blank" rel="noreferrer">Wtscheduler GitHub 儲存庫</a> 或使用 <code>zeabur-template.yaml</code>。</li>
           <li>在環境變數填入：
             <ul>
               <li><code>OWNER_USERNAME</code>：你的登入帳號（例如 <code>owner</code>）</li>
@@ -106,6 +113,17 @@
           </li>
           <li>確認已掛載持久儲存卷至 <code>/app/data</code>，按下部署，約 1～2 分鐘即獲得專屬 HTTPS 網址。</li>
         </ol>
+
+        <details style="margin-top:14px;background:#0f172a;border:1px solid #334155;border-radius:12px;padding:12px 16px;">
+          <summary style="cursor:pointer;font-weight:600;color:#7dd3fc;">選項 B｜Google Cloud 免費機（$0 / 月・進階 Docker 一鍵腳本，點此展開）</summary>
+          <ol style="margin-top:10px;">
+            <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建，免本機安裝工具）。</li>
+            <li>貼上並執行以下指令，依提示輸入至少 8 碼的擁有者密碼（腳本會自動開 <code>us-west1-b</code> 免費 <code>e2-micro</code>、僅開 80/443 埠、拉取最新版 Docker 映像並設定 Caddy 自動 HTTPS）：
+              <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/wtscheduler/main/scripts/gcp-docker-deploy.sh | bash</pre>
+            </li>
+            <li>約等 2～3 分鐘，直接開啟終端機顯示的 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定。</li>
+          </ol>
+        </details>
       </article>
 
       <article class="step">
