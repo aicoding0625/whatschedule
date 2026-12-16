@@ -42,18 +42,6 @@
       <article class="step">
         <div class="step-header">
           <div class="step-num">1</div>
-          <h3>取得 AI 金鑰（OpenRouter）</h3>
-        </div>
-        <ul>
-          <li>前往 <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">OpenRouter</a> 註冊並建立一組 API Key（港台與全球皆可直連）。</li>
-          <li><strong>付費模型（推薦）</strong>：預設視覺模型可直接看懂手機截圖加行程，穩定且按用量計費；亦可改選名稱含 <code>:free</code> 的免費模型試用（依 <a href="https://openrouter.ai/models" target="_blank" rel="noreferrer">OpenRouter 官網</a> 額度為準）。</li>
-          <li><strong>選用</strong>：若想與 iPhone「行事曆」雙向同步，可到 <a href="https://account.apple.com/" target="_blank" rel="noreferrer">Apple Account</a> 產生一組「App 專用密碼」。</li>
-        </ul>
-      </article>
-
-      <article class="step">
-        <div class="step-header">
-          <div class="step-num">2</div>
           <h3>選擇安裝方式</h3>
         </div>
 
@@ -129,6 +117,18 @@ chmod 600 .env</pre>
 
       <article class="step">
         <div class="step-header">
+          <div class="step-num">2</div>
+          <h3>取得 AI 金鑰（OpenRouter）</h3>
+        </div>
+        <ul>
+          <li>前往 <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">OpenRouter</a> 註冊並建立一組 API Key（港台與全球皆可直連）。</li>
+          <li><strong>付費模型（推薦）</strong>：預設視覺模型可直接看懂手機截圖加行程，穩定且按用量計費；亦可改選名稱含 <code>:free</code> 的免費模型試用（依 <a href="https://openrouter.ai/models" target="_blank" rel="noreferrer">OpenRouter 官網</a> 額度為準）。</li>
+          <li><strong>選用</strong>：若想與 iPhone「行事曆」雙向同步，可到 <a href="https://account.apple.com/" target="_blank" rel="noreferrer">Apple Account</a> 產生一組「App 專用密碼」。</li>
+        </ul>
+      </article>
+
+      <article class="step">
+        <div class="step-header">
           <div class="step-num">3</div>
           <h3>登入並完成連線</h3>
         </div>
@@ -141,7 +141,7 @@ chmod 600 .env</pre>
               <li><strong>有電腦或第二支手機</strong>：直接掃描畫面上的 QR Code 即可。</li>
             </ul>
           </li>
-          <li><strong>同步行事曆（選填）</strong>：可依需求綁定 Apple iCloud（雙向同步）或 Google 日曆（單向匯入）。</li>
+          <li><strong>同步行事曆與手機鎖屏通知（選填）</strong>：可綁定 Apple iCloud（雙向同步）或 Google 日曆（單向匯入）；iPhone 透過 Safari「加入主畫面」後，還可直接開啟免費鎖屏推播通知（關閉網頁也能收到）。</li>
         </ol>
       </article>
 
@@ -151,9 +151,9 @@ chmod 600 .env</pre>
           <h3>在 WhatsApp 直接開始用</h3>
         </div>
         <ul>
-          <li>直接傳訊息給自己：「明天下午 3 點在信義區開會，提前 30 分鐘提醒我」，或直接傳一張機票／訂位截圖。</li>
+          <li>直接傳訊息給自己：「明天下午 3 點在信義區開會，提前 30 分鐘提醒我」、「週五前繳電費」，或直接丟一張機票／訂位截圖。</li>
           <li>傳「看行事曆」或「看待辦」，助理會回傳專屬手機看板連結，長按釘選就能隨時一鍵開啟。</li>
-          <li>每日 <code>07:30 / 11:30 / 17:30</code> 自動提醒當日剩餘行程，每晚 <code>23:00</code> 預告本週行程與未完成待辦。</li>
+          <li>每日 <code>07:30 / 11:30 / 17:30</code> 自動提醒當日剩餘行程與 5 日內到期待辦，每晚 <code>23:00</code> 預告本週行程與未完成待辦。</li>
         </ul>
       </article>
     </div>
