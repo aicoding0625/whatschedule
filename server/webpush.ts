@@ -31,7 +31,8 @@ export function getOrCreateVapidKeys(): { publicKey: string; privateKey: string 
   }
 
   if (!vapidConfigured) {
-    const subject = process.env.VAPID_SUBJECT?.trim() || 'mailto:noreply@whatschedule.local';
+    const subject =
+      process.env.VAPID_SUBJECT?.trim() || 'https://whatschedule.aicoding0625.com';
     setVapidDetails(subject, cachedKeys.publicKey, cachedKeys.privateKey);
     vapidConfigured = true;
   }
@@ -50,7 +51,7 @@ export function hasPushSubscriptions(userId: string): boolean {
 export async function sendWebPushToUser(
   userId: string,
   payload: { title: string; body: string; url?: string; tag?: string }
-): Promise<{ sent: number; failed: number }> {
+): Promise<{ sent: number; failed: number; lastError?: string }> {
   const subs = listPushSubscriptions(userId);
   if (subs.length === 0) return { sent: 0, failed: 0 };
 
@@ -64,6 +65,7 @@ export async function sendWebPushToUser(
 
   let sent = 0;
   let failed = 0;
+  let lastError: string | undefined;
 
   for (const sub of subs) {
     try {
@@ -79,13 +81,18 @@ export async function sendWebPushToUser(
     } catch (err) {
       failed += 1;
       const statusCode = (err as { statusCode?: number })?.statusCode;
+      const errBody = (err as { body?: string })?.body;
+      const errMsg = err instanceof Error ? err.message : String(err);
+      lastError = statusCode
+        ? `HTTP ${statusCode}${errBody ? `: ${String(errBody).slice(0, 120)}` : ''}`
+        : errMsg.slice(0, 120);
       if (statusCode === 404 || statusCode === 410) {
         deletePushSubscriptionByEndpoint(sub.endpoint);
       } else {
-        console.error(`[WebPush:${userId}] push failed (${statusCode ?? 'err'}):`, err);
+        console.error(`[WebPush:${userId}] push failed (${lastError})`);
       }
     }
   }
 
-  return { sent, failed };
+  return { sent, failed, lastError };
 }

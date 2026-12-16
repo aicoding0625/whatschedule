@@ -1116,7 +1116,9 @@ app.post('/api/push/test', requireAuth, async (req: AuthedRequest, res) => {
   if (result.sent === 0) {
     res.status(400).json({
       ok: false,
-      error: '推播發送失敗，請重新開啟此裝置的通知權限後再試',
+      error: result.lastError
+        ? `推播發送失敗（${result.lastError}）`
+        : '推播發送失敗，請重新開啟此裝置的通知權限後再試',
     });
     return;
   }
