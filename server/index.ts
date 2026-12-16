@@ -186,7 +186,7 @@ app.get('/api/auth/config', (_req, res) => {
   const userCount = countUsers();
   const hasSetupCode = Boolean(process.env.SETUP_CODE?.trim());
   const setupRequired = SINGLE_OWNER_MODE && userCount === 0 && !hasSetupCode;
-  const registrationOpen = !SINGLE_OWNER_MODE || (userCount === 0 && hasSetupCode);
+  const registrationOpen = hasSetupCode && (!SINGLE_OWNER_MODE || userCount === 0);
   const requiresSetupCode = registrationOpen && hasSetupCode;
   res.json({
     singleOwnerMode: SINGLE_OWNER_MODE,
@@ -212,6 +212,14 @@ app.post('/api/auth/register', authRateLimit, (req, res) => {
       res.status(403).json({
         error:
           '安全保護：單一擁有者模式尚未完成初始化。請先於部署平台環境變數設定 OWNER_PASSWORD（至少 8 碼）或 SETUP_CODE 後再重啟容器。',
+      });
+      return;
+    }
+
+    if (!SINGLE_OWNER_MODE && !expectedSetupCode) {
+      res.status(403).json({
+        error:
+          '安全保護：多用戶模式必須先設定 SETUP_CODE 邀請碼才能開放註冊，請於環境變數設定 SETUP_CODE 後重啟服務。',
       });
       return;
     }

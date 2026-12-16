@@ -72,6 +72,13 @@ main() {
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
+STATUS_FILE="/run/whatschedule-init.status"
+LOG_FILE="/var/log/whatschedule-init.log"
+exec >>"${LOG_FILE}" 2>&1
+set_status() { printf '%s\n' "$1" > "${STATUS_FILE}"; }
+trap 'set_status "FAILED:line_${LINENO}"' ERR
+
+set_status "INIT_SWAP"
 if [ ! -f /swapfile ]; then
   fallocate -l 1G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=1024
   chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
@@ -79,12 +86,15 @@ if [ ! -f /swapfile ]; then
 fi
 
 if ! command -v docker >/dev/null 2>&1; then
+  set_status "INSTALL_DOCKER"
   curl -fsSL https://get.docker.com | sh
 fi
 if ! command -v caddy >/dev/null 2>&1; then
+  set_status "INSTALL_CADDY"
   apt-get update -y && apt-get install -y caddy
 fi
 
+set_status "CONFIGURE_CADDY"
 mkdir -p /opt/whatschedule/data
 PUBLIC_IP="$(curl -fsS -H 'Metadata-Flavor: Google' http://169.254.169.254/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)"
 cat > /etc/caddy/Caddyfile <<CADDY
@@ -94,6 +104,7 @@ ${PUBLIC_IP}.sslip.io {
 CADDY
 systemctl enable caddy
 systemctl restart caddy
+set_status "READY"
 BOOTEOF
 
     echo "🖥️  [2/4] 建立免費規格 e2-micro 主機（${ZONE}，30GB 標準磁碟）..."
@@ -118,19 +129,74 @@ BOOTEOF
   fi
 
   echo "⏳ [3/4] 等待主機 SSH 與 Docker／Caddy 初始化完成（最多 ${SSH_TIMEOUT_SEC} 秒）..."
-  local DEADLINE=$(( $(date +%s) + SSH_TIMEOUT_SEC ))
+  local START_TS
+  START_TS="$(date +%s)"
+  local DEADLINE=$(( START_TS + SSH_TIMEOUT_SEC ))
   local READY=0
+  local LAST_STATUS=""
   while [ "$(date +%s)" -lt "${DEADLINE}" ]; do
-    if gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
-      --command="command -v docker >/dev/null 2>&1 && command -v caddy >/dev/null 2>&1" </dev/null >/dev/null 2>&1; then
-      READY=1
-      break
+    local ELAPSED=$(( $(date +%s) - START_TS ))
+    local SSH_OUT=""
+    local SSH_RC=0
+    SSH_OUT="$(gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
+      --ssh-flag="-o BatchMode=yes" --ssh-flag="-o ConnectTimeout=10" \
+      --command='
+        if [ -f /run/whatschedule-init.status ]; then
+          cat /run/whatschedule-init.status
+        elif command -v docker >/dev/null 2>&1 && command -v caddy >/dev/null 2>&1; then
+          echo READY
+        else
+          D=0; C=0
+          command -v docker >/dev/null 2>&1 && D=1
+          command -v caddy >/dev/null 2>&1 && C=1
+          echo "WAITING:docker=${D},caddy=${C}"
+        fi
+      ' </dev/null 2>&1)" || SSH_RC=$?
+
+    if [ "${SSH_RC}" -eq 0 ]; then
+      local STATUS_LINE
+      STATUS_LINE="$(printf '%s\n' "${SSH_OUT}" | awk 'NF{line=$0} END{print line}')"
+      if [ -z "${STATUS_LINE}" ] || [ "${STATUS_LINE}" = "READY" ]; then
+        READY=1
+        echo "   ✅ [${ELAPSED}s] SSH 與 Docker／Caddy 初始化完成！"
+        break
+      fi
+      if [[ "${STATUS_LINE}" == FAILED:* ]]; then
+        echo "❌ [${ELAPSED}s] 主機開機初始化失敗（${STATUS_LINE}），以下為最後 20 行安裝紀錄："
+        gcloud compute ssh "${VM_NAME}" --zone="${ZONE}" --quiet \
+          --ssh-flag="-o BatchMode=yes" --ssh-flag="-o ConnectTimeout=10" \
+          --command="sudo tail -n 20 /var/log/whatschedule-init.log 2>/dev/null || true" </dev/null || true
+        exit 1
+      fi
+      local HUMAN_STAGE="${STATUS_LINE}"
+      case "${STATUS_LINE}" in
+        INIT_SWAP) HUMAN_STAGE="建立 1GB Swap 記憶體中" ;;
+        INSTALL_DOCKER) HUMAN_STAGE="安裝 Docker 中（e2-micro 約需 1～2 分鐘）" ;;
+        INSTALL_CADDY) HUMAN_STAGE="安裝 Caddy 自動 HTTPS 中" ;;
+        CONFIGURE_CADDY) HUMAN_STAGE="設定 HTTPS 反向代理中" ;;
+        WAITING:*) HUMAN_STAGE="等待安裝完成（${STATUS_LINE#WAITING:}）" ;;
+      esac
+      LAST_STATUS="SSH 已連線 — ${HUMAN_STAGE}"
+      echo "   ⏳ [${ELAPSED}s] ${LAST_STATUS}"
+    else
+      local ERR_HINT
+      ERR_HINT="$(printf '%s\n' "${SSH_OUT}" | grep -iE 'error|denied|refused|timed out|passphrase|could not|failed' | tail -n 1 || true)"
+      if [ -z "${ERR_HINT}" ]; then
+        ERR_HINT="$(printf '%s\n' "${SSH_OUT}" | awk 'NF{line=$0} END{print line}')"
+      fi
+      LAST_STATUS="SSH 尚未就緒（${ERR_HINT:-連線重試中}）"
+      echo "   ⏳ [${ELAPSED}s] ${LAST_STATUS}"
+      if printf '%s' "${SSH_OUT}" | grep -qiE 'passphrase|Permission denied'; then
+        echo "   💡 提示：若既有的 ~/.ssh/google_compute_engine 金鑰設有密碼或權限異常，請檢查金鑰後再重跑。"
+      fi
     fi
     sleep 5
   done
 
   if [ "${READY}" -ne 1 ]; then
-    echo "⚠️  等待逾時：主機可能仍在安裝 Docker／Caddy。請稍候 1 分鐘後直接重新執行：bash gcp-docker-deploy.sh（安全冪等，不會重建主機）。"
+    echo "⚠️  等待逾時（最後狀態：${LAST_STATUS:-未知}）。"
+    echo "👉 請稍候 1 分鐘後直接重新執行：bash gcp-docker-deploy.sh（安全冪等，不會重建主機）。"
+    echo "👉 若需查看主機開機紀錄，可執行：gcloud compute instances get-serial-port-output ${VM_NAME} --zone=${ZONE} | tail -n 40"
     exit 1
   fi
 

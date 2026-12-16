@@ -452,6 +452,14 @@ case "$CMD" in
     ;;
   "compute ssh"*)
     for arg in "$@"; do
+      if [[ "$arg" == *"whatschedule-init.status"* ]]; then
+        if [ -f "${mockDir}/force_fail" ]; then
+          echo "FAILED:line_22"
+          exit 0
+        fi
+        echo "READY"
+        exit 0
+      fi
       if [[ "$arg" == *"test -s /opt/whatschedule/.env"* ]]; then
         [ -s "${envOut}" ] && exit 0 || exit 1
       fi
@@ -512,6 +520,26 @@ exit 0
   assert(
     recoveredEnv.includes(`OWNER_PASSWORD=${SPECIAL_PWD}\n`),
     'GCP rerun recovers missing .env after prior timeout'
+  );
+
+  // Fourth run: simulate startup-script FAILED marker -> must fail fast with clear error instead of waiting for timeout
+  fs.writeFileSync(path.join(mockDir, 'force_fail'), '1');
+  let failFastErr = '';
+  try {
+    execFileSync('bash', ['scripts/gcp-docker-deploy.sh'], {
+      env: {
+        ...process.env,
+        PATH: `${mockDir}:${process.env.PATH}`,
+        WTS_SSH_TIMEOUT_SEC: '30',
+      },
+      stdio: 'pipe',
+    });
+  } catch (err) {
+    failFastErr = String(err.stdout || '') + String(err.stderr || '');
+  }
+  assert(
+    failFastErr.includes('FAILED:line_22'),
+    'GCP script fails fast and reports startup-script FAILED marker immediately'
   );
 } finally {
   fs.rmSync(mockDir, { recursive: true, force: true });
