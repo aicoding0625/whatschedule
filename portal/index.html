@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WhatSchedule — 個人專屬 WhatsApp AI 行事曆助理（自架部署指南）</title>
-  <meta name="description" content="完全自架、零資料留存的個人 WhatsApp AI 行事曆與待辦助理，支援免費 Google Cloud 與免終端機 PaaS 一鍵部署。" />
+  <title>WhatSchedule — 你的個人 WhatsApp AI 行事曆助理</title>
+  <meta name="description" content="在 WhatsApp 傳一句話或一張截圖，AI 幫你管理行程、待辦與每日提醒。資料 100% 留在你自己的雲端。" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -14,151 +14,111 @@
         <div class="brand-badge">📅</div>
         <span>WhatSchedule</span>
       </div>
-      <span class="nav-pill">100% 純靜態引導站 · 零資料儲存</span>
+      <span class="nav-pill">隱私優先 · 個人專屬</span>
     </nav>
 
     <header class="hero">
-      <h1>你的個人 WhatsApp AI 行事曆助理</h1>
+      <h1>用 WhatsApp 管理你的行程與待辦</h1>
       <p>
-        把私密行程、待辦與 API Key 完全留在自己手上，不交給任何第三方。<br />
-        10 分鐘架好專屬雲端助理（首推免費 Google Cloud，亦提供全介面 PaaS 方案），設定好之後，所有排程、截圖加行程與每日提醒全在 WhatsApp 完成。
+        傳一句話或一張截圖，AI 立即幫你記好行程、安排提醒。<br />
+        專屬系統部署在你自己的雲端空間，行程與對話不經過任何第三方。
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="#deploy">🚀 開始 10 分鐘快速部署</a>
-        <a class="btn btn-secondary" href="#shortcut">📱 iPhone 截圖捷徑設定</a>
-        <a class="btn btn-secondary" href="#migration">🔄 舊主機安全搬遷</a>
+        <a class="btn btn-primary" href="#setup">開始 5 分鐘設定</a>
       </div>
     </header>
 
     <section class="grid-3">
       <div class="card">
-        <h3>🔒 本站零儲存</h3>
-        <p>
-          此公開引導站為 100% 純靜態網頁（Cloudflare Pages），沒有後端與資料庫，絕不經手或留存你的帳號、API Key 與任何對話紀錄。
-        </p>
-      </div>
-      <div class="card">
-        <h3>☁️ 免費 GCP 或全介面 PaaS</h3>
-        <p>
-          首推 Google Cloud 免費機（零月費，只需在瀏覽器貼一行指令，遇問題隨時找 AI 幫忙）；若偏好完全不碰終端機，亦支援介面齊全的 Zeabur／Railway 月費方案。
-        </p>
-      </div>
-      <div class="card">
         <h3>💬 日常全在 WhatsApp</h3>
-        <p>
-          自架本體僅保留極簡設定控制台與手機唯讀 <code>/board</code> 看板。設定完成後，加行程、查待辦、傳截圖全部直接對 WhatsApp 說。
-        </p>
+        <p>打字或丟截圖就能新增、查詢與修改行程，並附手機專屬行事曆看板，不用多裝一個 App。</p>
+      </div>
+      <div class="card">
+        <h3>🔒 資料完全屬於你</h3>
+        <p>你的行事曆、待辦與 AI 金鑰全部保存在你自己的主機裡，本網站不收集任何帳號或資料。</p>
+      </div>
+      <div class="card">
+        <h3>✨ 三種架設方式任選</h3>
+        <p>支援免費 Google Cloud、全網頁操作雲端（Zeabur／Railway），或裝在自己的主機與 NAS。</p>
       </div>
     </section>
 
-    <h2 class="section-title" id="deploy">🚀 四步驟完成個人專屬部署</h2>
+    <h2 class="section-title" id="setup">四步驟開始使用</h2>
 
     <div class="step-list">
       <article class="step">
         <div class="step-header">
           <div class="step-num">1</div>
-          <h3>準備 OpenRouter API Key（統一單一 AI 入口）</h3>
+          <h3>取得 AI 金鑰（OpenRouter）</h3>
         </div>
         <ul>
-          <li>前往 <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">OpenRouter API Keys</a> 註冊並建立一組 API Key（香港、台灣與全球皆可直連，無地區封鎖，無需到處申請多個平台帳號）。</li>
-          <li><strong>收費 vs 免費 AI 說明</strong>：
-            <ul>
-              <li><strong>付費模型（推薦）</strong>：例如預設的視覺模型 <code>qwen/qwen3-vl-235b-a22b-instruct</code>（可直接看懂手機截圖加行程），穩定不排隊，按實際用量扣款。</li>
-              <li><strong>免費模型</strong>：OpenRouter 亦提供名稱附帶 <code>:free</code> 的免費模型可供零成本試用，但通常有每日次數或限流限制。</li>
-              <li>※ 實際收費費率、免費額度與可用模型清單一律以 <a href="https://openrouter.ai/models" target="_blank" rel="noreferrer">OpenRouter 官方網站</a> 公告為準。</li>
-            </ul>
-          </li>
-          <li>（選用）若要與 iPhone 內建「行事曆」雙向同步，可到 <a href="https://account.apple.com/" target="_blank" rel="noreferrer">Apple Account</a> 產生一組「App 專用密碼」。</li>
+          <li>前往 <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer">OpenRouter</a> 註冊並建立一組 API Key（港台與全球皆可直連）。</li>
+          <li><strong>付費模型（推薦）</strong>：預設視覺模型可直接看懂手機截圖加行程，穩定且按用量計費；亦可改選名稱含 <code>:free</code> 的免費模型試用（依 <a href="https://openrouter.ai/models" target="_blank" rel="noreferrer">OpenRouter 官網</a> 額度為準）。</li>
+          <li><strong>選用</strong>：若想與 iPhone「行事曆」雙向同步，可到 <a href="https://account.apple.com/" target="_blank" rel="noreferrer">Apple Account</a> 產生一組「App 專用密碼」。</li>
         </ul>
       </article>
 
       <article class="step">
         <div class="step-header">
           <div class="step-num">2</div>
-          <h3>選擇部署方式：免費 Google Cloud（推薦）或 PaaS 月費平台</h3>
-        </div>
-        <div class="callout callout-info" style="margin:0 0 14px;">
-          <strong>📱 你手上有電腦嗎？（設備選擇建議）</strong>
-          • <strong>手上有電腦</strong> → 推薦 <strong>選項 A（Google Cloud 免費機）</strong>，零主機月費。<br />
-          • <strong>只有一支手機</strong> → 建議選 <strong>選項 B（Zeabur 月費全網頁介面）</strong>，或先借電腦花 5 分鐘跑完 GCP 免費機部署，之後日常 100% 用手機即可。<br />
-          • <strong>已有自己的主機／VPS／NAS</strong> → 直接選 <strong>選項 C（Docker 自架）</strong>，兩行指令拉取官方映像即可運行。<br />
-          • 若堅持純手機開 Cloud Shell 跑 GCP：畫面較窄且切 App 較易斷線（若中途逾時斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 會自動補齊設定）。
+          <h3>選擇安裝方式</h3>
         </div>
 
-        <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-          為確保 WhatsApp 24 小時穩定在線不休眠，<strong>請選擇支援常駐容器與持久硬碟（<code>/app/data</code>）的方案</strong>。想零月費首推 <strong>Google Cloud</strong>；想全介面輕鬆上手則選 <strong>PaaS</strong>：
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <th>平台</th>
-              <th>費用</th>
-              <th>特色與適合對象</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Google Cloud 免費機（推薦）</strong></td>
-              <td><strong>免費（US$0 / 月）</strong></td>
-              <td><strong>零主機月費</strong>，僅需接觸少量 Terminal 貼指令執行，途中遇到任何問題都可直接問 AI 協助排解；使用 Always Free <code>e2-micro</code>（選 <code>us-west1</code> 等美國區），自動安裝 Docker 與 HTTPS。</td>
-            </tr>
-            <tr>
-              <td><strong>Zeabur（PaaS 首選）</strong></td>
-              <td>月費制（Dev Plan 約 US$5 / 月）</td>
-              <td><strong>UI 齊全、設置簡單</strong>（完全免碰 Terminal）；全中文介面，掛載 <code>/app/data</code> 卷後自動支援「先停舊再起新」防 WhatsApp 互踢，並自動配發 HTTPS 網址。</td>
-            </tr>
-            <tr>
-              <td><strong>Railway（PaaS 備案）</strong></td>
-              <td>月費制（Hobby Plan 約 US$5 / 月）</td>
-              <td><strong>UI 齊全、設置簡單</strong>（完全免碰 Terminal）；原生支援專案 <code>Dockerfile</code> 與 <code>railway.json</code>，掛載持久卷至 <code>/app/data</code> 即可穩定常駐。</td>
-            </tr>
-            <tr>
-              <td><strong>自有主機／VPS／NAS（Docker 自架）</strong></td>
-              <td><strong>免費（自備主機）</strong></td>
-              <td><strong>100% 自主掌控</strong>；支援任何已安裝 Docker 的 Linux 主機、VPS、NAS 或樹莓派（<code>amd64</code> / <code>arm64</code> 多架構映像），搭配 Caddy、Nginx 或 Cloudflare Tunnel 即可啟用 HTTPS。</td>
-            </tr>
-          </tbody>
-        </table>
-
-        <p style="color:#6ee7b7;font-weight:700;margin:16px 0 6px;">選項 A（推薦）｜Google Cloud 免費機 — 零月費，少量 Terminal 貼指令即可完成</p>
-        <ol>
-          <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（瀏覽器內建終端機，免在本機安裝任何軟體；若卡關隨時截圖問 AI 即可）。</li>
-          <li>貼上並執行以下指令下載並啟動部署腳本，依提示輸入至少 8 碼的擁有者密碼（腳本會自動建立 <code>us-west1-b</code> 免費 <code>e2-micro</code>、<strong>本程式只開放 80/443，3001 不對外</strong>、安全寫入 <code>.env</code> 啟動最新版 Docker 並自動配發 Caddy HTTPS）：
-            <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
-          </li>
-          <li>等待約 2～3 分鐘，點擊終端機顯示的專屬網址 <code>https://&lt;你的IP&gt;.sslip.io</code> 即可登入設定（日後想升級新版，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可，不會刪資料）。</li>
-        </ol>
-        <div class="callout callout-warn" style="margin-top:10px;">
-          <strong>GCP 免費機臨時 IP 提醒</strong>
-          預設使用臨時公網 IP 搭配 <code>sslip.io</code> 自動 HTTPS。若你手動「停止並重新啟動（Stop / Start）」VM，外部 IP 可能會變動（開機腳本會自動幫新 IP 重配 HTTPS，但原本置頂的 <code>/board</code> 網址與 iPhone 捷徑網址需改為新 IP）。一般重開機（Reboot）或正常常駐則不會變動。
+        <div class="tab-bar" role="tablist" aria-label="安裝方式">
+          <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="gcp">
+            <span class="tab-title">Google Cloud <span class="tab-badge">免費 · 推薦</span></span>
+            <span class="tab-sub">有電腦首選，貼一行指令約 3 分鐘完成</span>
+          </button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="paas">
+            <span class="tab-title">Zeabur / Railway <span class="tab-badge tab-badge-paid">約 US$5/月</span></span>
+            <span class="tab-sub">只有手機或不想碰指令，全網頁點選部署</span>
+          </button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docker">
+            <span class="tab-title">自有主機 Docker <span class="tab-badge">免費</span></span>
+            <span class="tab-sub">適合已有 VPS、NAS 或家用主機</span>
+          </button>
         </div>
 
-        <p style="color:#f1f5f9;font-weight:600;margin:18px 0 6px;">選項 B｜PaaS 平台（Zeabur／Railway）— 收月費，但 UI 齊全、設置最簡單</p>
-        <ol>
-          <li>在 Zeabur 或 Railway 匯入 <a href="https://github.com/aicoding0625/whatschedule" target="_blank" rel="noreferrer">WhatSchedule GitHub 儲存庫</a> 或使用 <code>zeabur-template.yaml</code>。</li>
-          <li>在環境變數填入：
-            <ul>
-              <li><code>OWNER_USERNAME</code>：你的登入帳號（例如 <code>owner</code>）</li>
-              <li><code>OWNER_PASSWORD</code>：你的登入密碼（<strong>至少 8 碼</strong>；首次啟動建立唯一擁有者後，公開註冊將<strong>永久關閉</strong>）</li>
-              <li><code>TIMEZONE</code>：<code>Asia/Taipei</code> 或 <code>Asia/Hong_Kong</code></li>
-            </ul>
-          </li>
-          <li>確認已掛載持久儲存卷至 <code>/app/data</code>，按下部署，約 1～2 分鐘即獲得專屬 HTTPS 網址。</li>
-        </ol>
+        <div class="tab-panel active" id="panel-gcp" role="tabpanel">
+          <ol>
+            <li>用電腦開啟瀏覽器前往 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>（免在本機安裝任何軟體）。</li>
+            <li>貼上以下指令並按 Enter，依畫面提示設定一組 <strong>8 碼以上</strong>的登入密碼：
+              <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
+            </li>
+            <li>等待約 2～3 分鐘，點擊畫面顯示的 <code>https://...sslip.io</code> 網址即可登入。日後升級新版重跑 <code>bash gcp-docker-deploy.sh</code> 即可，資料會完整保留。</li>
+          </ol>
+          <div class="callout callout-warn">
+            <strong>小提醒：</strong>若中途斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可續裝。若之後手動「停止再啟動」VM，網址 IP 可能會變更；一般重開機或常駐運行則不受影響。
+          </div>
+        </div>
 
-        <p style="color:#93c5fd;font-weight:700;margin:18px 0 6px;">選項 C｜自有主機／VPS／NAS（Docker 自架）— 已有伺服器，直接拉取官方映像部署</p>
-        <ol>
-          <li>在你的主機建立專案目錄與 <code>.env</code> 設定檔（將密碼改成你自己的至少 8 碼密碼，權限鎖定 <code>600</code>）：
-            <pre>mkdir -p ~/whatschedule &amp;&amp; cd ~/whatschedule
+        <div class="tab-panel" id="panel-paas" role="tabpanel">
+          <ol>
+            <li>在 <strong>Zeabur</strong>（全中文介面）或 <strong>Railway</strong> 匯入 <a href="https://github.com/aicoding0625/whatschedule" target="_blank" rel="noreferrer">WhatSchedule GitHub 專案</a>。</li>
+            <li>填入三個環境變數：
+              <ul>
+                <li><code>OWNER_USERNAME</code>：你的登入帳號（例如 <code>owner</code>）</li>
+                <li><code>OWNER_PASSWORD</code>：你的登入密碼（至少 8 碼）</li>
+                <li><code>TIMEZONE</code>：<code>Asia/Taipei</code> 或 <code>Asia/Hong_Kong</code></li>
+              </ul>
+            </li>
+            <li>掛載持久儲存空間至 <code>/app/data</code> 並按下部署，1～2 分鐘後即可獲得專屬 HTTPS 網址。</li>
+          </ol>
+        </div>
+
+        <div class="tab-panel" id="panel-docker" role="tabpanel">
+          <ol>
+            <li>在主機建立設定檔（請將密碼換成自己的 8 碼以上密碼）：
+              <pre>mkdir -p ~/whatschedule &amp;&amp; cd ~/whatschedule
 cat &lt;&lt;'EOF' &gt; .env
 OWNER_USERNAME=owner
 OWNER_PASSWORD=請換成你自己的8碼以上密碼
 TIMEZONE=Asia/Taipei
 EOF
 chmod 600 .env</pre>
-          </li>
-          <li>拉取官方多架構 Docker 映像（支援 <code>amd64</code> / <code>arm64</code>）並啟動容器（僅綁定本機 <code>127.0.0.1:3001</code>，資料持久保存於 <code>./data</code>）：
-            <pre>docker run -d \
+            </li>
+            <li>啟動官方 Docker 容器（支援 <code>amd64</code> / <code>arm64</code>，資料保存在 <code>./data</code>）：
+              <pre>docker run -d \
   --name whatschedule \
   --restart unless-stopped \
   --stop-timeout 15 \
@@ -168,108 +128,119 @@ chmod 600 .env</pre>
   -e WHATSCHEDULE_DATA_DIR=/app/data \
   -v "$PWD/data:/app/data" \
   ghcr.io/aicoding0625/whatschedule:latest</pre>
-          </li>
-          <li>使用 <strong>Cloudflare Tunnel</strong>、<strong>Caddy</strong> 或 <strong>Nginx</strong> 將你的 HTTPS 網域反向代理至 <code>http://127.0.0.1:3001</code> 即可安全登入（日後升級只需 <code>docker pull ghcr.io/aicoding0625/whatschedule:latest</code> 並重建容器，<code>./data</code> 資料不會遺失）。</li>
-        </ol>
+            </li>
+            <li>使用 <strong>Cloudflare Tunnel</strong>、<strong>Caddy</strong> 或 <strong>Nginx</strong> 將你的 HTTPS 網址反向代理至 <code>http://127.0.0.1:3001</code> 即可登入使用。</li>
+          </ol>
+        </div>
       </article>
 
       <article class="step">
         <div class="step-header">
           <div class="step-num">3</div>
-          <h3>登入設定頁完成四項連線</h3>
+          <h3>登入並完成連線</h3>
         </div>
         <ol>
-          <li>開啟剛部署好的專屬 HTTPS 網址，使用剛設定的帳號密碼登入。</li>
-          <li><strong>AI 設定</strong>：貼上 OpenRouter API Key，按「測試 AI 連線」確認綠燈。</li>
-          <li><strong>WhatsApp 連線</strong>：
+          <li>打開剛建好的專屬網址，用你設定的帳號密碼登入。</li>
+          <li><strong>AI 設定</strong>：貼上 OpenRouter API Key，按「測試 AI 連線」確認通過。</li>
+          <li><strong>連結 WhatsApp</strong>：
             <ul>
-              <li><strong>只有一支手機（推薦）</strong>：點「單支手機 8 碼配對」→ 輸入含國碼手機號（如 <code>85291234567</code>）→ 一鍵複製 8 碼 → 貼到手機 WhatsApp「已連結裝置 → 改用電話號碼連結」即可單機完成！</li>
-              <li><strong>有電腦或第二支手機</strong>：切到「掃描 QR Code」直接掃碼連線。</li>
+              <li><strong>只有一支手機（推薦）</strong>：選擇「單支手機 8 碼配對」→ 輸入含國碼手機號（如 <code>85291234567</code>）→ 複製 8 碼貼到 WhatsApp「已連結裝置 → 改用電話號碼連結」。</li>
+              <li><strong>有電腦或第二支手機</strong>：直接掃描畫面上的 QR Code 即可。</li>
             </ul>
           </li>
-          <li><strong>行事曆同步（選填）</strong>：
-            <ul>
-              <li><strong>Apple iCloud（雙向同步）</strong>：輸入 Apple ID 與 App 專用密碼，讀取並勾選 iPhone 日曆。</li>
-              <li><strong>Google 日曆（單向匯入）</strong>：貼上 Google 日曆的「iCal 格式私密網址（<code>.ics</code>）」。</li>
-            </ul>
-          </li>
+          <li><strong>同步行事曆（選填）</strong>：可依需求綁定 Apple iCloud（雙向同步）或 Google 日曆（單向匯入）。</li>
         </ol>
       </article>
 
       <article class="step">
         <div class="step-header">
           <div class="step-num">4</div>
-          <h3>日常使用：一切都在 WhatsApp 完成</h3>
+          <h3>在 WhatsApp 直接開始用</h3>
         </div>
         <ul>
-          <li>在 WhatsApp 傳一句話：「明天下午 3 點在信義區開會，提前 30 分鐘提醒我」或直接丟一張機票／訂位截圖。</li>
-          <li>傳「看行事曆」或「看待辦」，AI 會單獨回傳你的 <code>https://你的網址/board</code> 連結，長按釘選置頂即可隨時一鍵開啟手機唯讀看板。</li>
-          <li>系統會自動於每日 <code>07:30 / 11:30 / 17:30</code> 提醒今日剩餘行程，並於每晚 <code>23:00</code> 預告明天至週日的行程與未完成待辦。</li>
+          <li>直接傳訊息給自己：「明天下午 3 點在信義區開會，提前 30 分鐘提醒我」，或直接傳一張機票／訂位截圖。</li>
+          <li>傳「看行事曆」或「看待辦」，助理會回傳專屬手機看板連結，長按釘選就能隨時一鍵開啟。</li>
+          <li>每日 <code>07:30 / 11:30 / 17:30</code> 自動提醒當日剩餘行程，每晚 <code>23:00</code> 預告本週行程與未完成待辦。</li>
         </ul>
       </article>
     </div>
 
-    <h2 class="section-title" id="shortcut">📱 iPhone「分享截圖直接加行程」捷徑設定（進階選配）</h2>
-    <div class="step">
-      <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-        <strong>免設捷徑也能用</strong>：平常直接把截圖傳進 WhatsApp 聊天室就能排程！若你想在 iPhone 截圖後直接從「分享表單」一鍵送出，再參考以下進階設定（採用 <strong>HTTP Header 驗證</strong>，已停用網址 <code>?token=</code>）：
-      </p>
-      <ol>
-        <li>登入 WhatSchedule 設定頁 → 複製你的專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
-        <li>在 iPhone「捷徑」App 建立新捷徑，勾選「在分享表單中顯示」，接收類型選擇「影像」。</li>
-        <li>依序加入動作：
-          <ul>
-            <li>「調整影像大小」：寬度 <code>1280</code>（加快上傳速度）</li>
-            <li>「轉換影像」：轉為 <code>JPEG</code></li>
-            <li>「使用 Base64 編碼」：編碼上一步影像</li>
-            <li>「取得 URL 內容」：
+    <h2 class="section-title">更多功能與常見問題</h2>
+
+    <div class="faq-list">
+      <details class="faq" id="shortcut">
+        <summary>📱 iPhone 截圖一鍵分享捷徑（進階選配）</summary>
+        <div class="faq-body">
+          <p>平常直接把截圖傳到 WhatsApp 就能自動排程；若想在 iPhone 截圖後從「分享」選單一鍵送出，可依以下步驟設定：</p>
+          <ol>
+            <li>登入你的 WhatSchedule 設定頁，複製專屬 <strong>Shortcut Token</strong> 與端點網址 <code>https://你的網址/api/shortcut</code>。</li>
+            <li>在 iPhone「捷徑」App 新增捷徑，勾選「在分享表單中顯示」，接收類型選「影像」。</li>
+            <li>依序加入動作：「調整影像大小（寬度 <code>1280</code>）」→「轉換影像為 <code>JPEG</code>」→「使用 Base64 編碼」→「取得 URL 內容」：
               <ul>
-                <li>URL：<code>https://你的網址/api/shortcut</code></li>
-                <li>方法：<code>POST</code></li>
-                <li>標頭（Headers）：新增 <code>X-Shortcut-Token</code>，值貼上你的 Shortcut Token</li>
-                <li>要求內文（JSON）：新增文字欄位 <code>imageBase64</code> = Base64 編碼結果</li>
+                <li>URL：<code>https://你的網址/api/shortcut</code>，方法選 <code>POST</code></li>
+                <li>標頭新增 <code>X-Shortcut-Token</code>，貼上你的 Shortcut Token</li>
+                <li>要求內文（JSON）新增文字欄位 <code>imageBase64</code> = Base64 編碼結果</li>
               </ul>
             </li>
-            <li>「取得辭典值」取出 <code>reply</code> → 「顯示通知」。</li>
+            <li>最後加入「取得辭典值（鍵為 <code>reply</code>）」→「顯示通知」即完成。</li>
+          </ol>
+        </div>
+      </details>
+
+      <details class="faq" id="migration">
+        <summary>🔄 如何備份資料或搬遷到新主機？</summary>
+        <div class="faq-body">
+          <ol>
+            <li>在舊主機的設定頁點擊「<strong>匯出完整備份 (.tar.gz)</strong>」下載備份檔。</li>
+            <li><strong>先停止舊主機服務</strong>（避免新舊主機同時連線 WhatsApp 導致登出）。</li>
+            <li>在新主機的設定頁點擊「<strong>匯入備份還原</strong>」上傳檔案，等待自動重啟後用原帳密登入即可，無需重新配對 WhatsApp。</li>
+          </ol>
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>🔑 忘記登入密碼怎麼辦？</summary>
+        <div class="faq-body">
+          在你的部署環境變數（或 <code>.env</code>）中新增 <code>RESET_OWNER_PASSWORD=你的新密碼</code>（至少 8 碼）並重啟服務，即可重設密碼並自動登出舊裝置。
+        </div>
+      </details>
+
+      <details class="faq">
+        <summary>⚠️ 使用須知與隱私保護</summary>
+        <div class="faq-body">
+          <ul>
+            <li><strong>WhatsApp 連線</strong>：本助理透過網頁版協議連結你的個人帳號，僅讀取你自己的私人對話、不會主動群發。若遇 WhatsApp 更新導致斷線，至設定頁重新配對即可。</li>
+            <li><strong>防誤刪保護</strong>：透過圖片截圖觸發的修改或刪除行程操作，系統會先列出明細暫緩執行，待你回覆「確認」後才會異動。</li>
+            <li><strong>隱私零留存</strong>：本引導網站不存放任何 Cookie 或使用者資料，所有行程與金鑰皆完全保留在你自己的主機內。</li>
           </ul>
-        </li>
-      </ol>
-      <div class="callout callout-info">
-        <strong>安全提醒</strong>
-        若你是從舊版 <code>?token=</code> 升級，更新捷徑改用 <code>X-Shortcut-Token</code> 後，請順手到設定頁按「輪換 Token」讓舊金鑰立即失效。
-      </div>
-    </div>
-
-    <h2 class="section-title" id="migration">🔄 既有主機（/opt/whatschedule）無痛搬遷</h2>
-    <div class="step">
-      <p style="color:#cbd5e1;font-size:0.94rem;margin-bottom:10px;">
-        SQLite 採用 WAL 模式，直接複製檔案容易漏掉尚未寫回主檔的紀錄。搬遷時請依以下順序操作：
-      </p>
-      <ol>
-        <li>登入舊版或新版的 WhatSchedule 設定頁 → 點擊「<strong>匯出完整備份 (.tar.gz)</strong>」（採用 SQLite WAL 安全備份，會一併打包 <code>whatschedule.db</code> 與 <code>wa-auth/</code>）。</li>
-        <li>若舊版尚未有網頁匯出按鈕，可在舊主機執行：
-          <pre>node scripts/backup-data.mjs /opt/whatschedule/data ./whatschedule-backup && tar -czf whatschedule-backup.tar.gz -C ./whatschedule-backup .</pre>
-        </li>
-        <li><strong>先停止舊主機的 WhatSchedule 服務</strong>（避免新舊兩端同時連上 WhatsApp 造成互踢登出）。</li>
-        <li>在新容器的設定頁點擊「<strong>匯入備份還原 (.tar.gz)</strong>」並上傳備份檔，系統會自動驗證防路徑穿越、安全切換資料庫、清空舊登入狀態並自動重啟；重啟後改用備份檔內的帳號密碼登入即可免重掃 QR Code 無縫接軌。</li>
-      </ol>
-    </div>
-
-    <h2 class="section-title">⚠️ 風險與隱私揭露</h2>
-    <div class="callout callout-warn">
-      <strong>關於 WhatsApp 連線協議（Baileys）</strong>
-      WhatSchedule 使用開源的 Baileys 函式庫模擬 WhatsApp Web 連線，屬於非官方協議整合。雖然預設僅監聽你自己的私人聊天室、不群發訊息，但仍存在 WhatsApp 協議更新導致暫時斷線或官方風控之風險；若發生登出，請於設定頁重新掃描 QR Code。
-    </div>
-    <div class="callout callout-info">
-      <strong>隱私、密碼重設與安全設計</strong>
-      你的訊息正文絕不會寫入 PaaS 主機日誌；設定頁所有 API Key 與 iCloud 密碼均採遮罩顯示；未設定 <code>OWNER_PASSWORD</code>（至少 8 碼）或 <code>SETUP_CODE</code> 時會自動鎖定公開註冊防搶註；若忘記密碼，可在 PaaS 環境變數設定 <code>RESET_OWNER_PASSWORD</code>（至少 8 碼）重啟即可安全重設並登出所有舊裝置；圖片截圖觸發的刪除／修改動作會先暫緩並列出目標，待你回覆「確認」後才由程式直接執行，防止 Prompt Injection。
+        </div>
+      </details>
     </div>
 
     <footer>
-      WhatSchedule · 個人自架優先 · 此靜態引導頁不收集任何 Cookie 或使用者資料
+      WhatSchedule · 個人專屬 WhatsApp AI 行事曆助理
     </footer>
   </div>
+
   <script>
+    // Deploy method tabs
+    const tabs = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabs.forEach((t) => {
+          const active = t === btn;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        panels.forEach((p) => {
+          p.classList.toggle('active', p.id === `panel-${target}`);
+        });
+      });
+    });
+
+    // Copy buttons for code blocks
     document.querySelectorAll('pre').forEach((pre) => {
       const wrap = document.createElement('div');
       wrap.className = 'pre-wrap';
