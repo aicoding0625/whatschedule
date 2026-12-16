@@ -240,6 +240,14 @@ export function BoardView() {
           <span className="board-brand-title">{data.displayName} 的行程與待辦</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <button
+            className="btn btn-sm"
+            onClick={handleSync}
+            disabled={syncing}
+          >
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            {syncing ? '同步中' : '同步'}
+          </button>
           <a
             href="/"
             className="btn btn-sm"
@@ -250,14 +258,6 @@ export function BoardView() {
             <Settings size={14} />
             設定
           </a>
-          <button
-            className="btn btn-sm"
-            onClick={handleSync}
-            disabled={syncing}
-          >
-            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-            {syncing ? '同步中' : '同步'}
-          </button>
         </div>
       </header>
 
