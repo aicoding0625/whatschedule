@@ -240,7 +240,7 @@ export function App() {
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
             gap: 16,
-            alignItems: 'start',
+            alignItems: 'stretch',
           }}
         >
           {/* Card 1: WhatsApp Connection */}
@@ -251,7 +251,7 @@ export function App() {
           />
 
           {/* Card 2: AI Provider */}
-          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
                 <Sparkles size={17} color="#2563eb" />
@@ -278,7 +278,7 @@ export function App() {
                 金鑰：<code>{settings?.aiProvider === 'gemini' ? settings.geminiApiKey || '未填寫' : settings?.openaiApiKey || '未填寫'}</code>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 'auto' }}>
               <button className="btn btn-sm" onClick={() => setSettingsSection('ai')}>
                 <Settings size={14} /> 設定
               </button>
@@ -286,7 +286,7 @@ export function App() {
           </div>
 
           {/* Card 3: Calendar Sync */}
-          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
                 <Cloud size={17} color="#0284c7" />
@@ -308,7 +308,7 @@ export function App() {
                 {settings?.googleIcsUrl?.trim() ? '已連結' : '未啟用'}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 'auto' }}>
               <button className="btn btn-sm" onClick={() => setSettingsSection('calendar')}>
                 <Settings size={14} /> 設定
               </button>
@@ -323,7 +323,7 @@ export function App() {
           </div>
 
           {/* Card 4: Daily Digest & Phone Push */}
-          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
               <Bell size={17} color="#f59e0b" />
               每日提醒與手機通知
@@ -337,7 +337,7 @@ export function App() {
               </div>
               <div>• 時區：<code>{settings?.timezone || 'Asia/Taipei'}</code></div>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', alignItems: 'center', marginTop: 'auto' }}>
               <button className="btn btn-sm" style={{ whiteSpace: 'nowrap' }} onClick={() => setSettingsSection('notify')}>
                 <Settings size={14} /> 設定
               </button>
