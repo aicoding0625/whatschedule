@@ -947,20 +947,21 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-                    disabled={
-                      icloudBusy ||
-                      !form.icloudAppleId ||
-                      (!form.icloudAppPassword && !settings.hasIcloudAppPassword)
-                    }
-                    onClick={handleFetchICloudCalendars}
-                  >
-                    <Cloud size={14} /> {icloudBusy ? '連線中...' : '連線並讀取 iCloud 日曆'}
-                  </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={
+                        icloudBusy ||
+                        !form.icloudAppleId ||
+                        (!form.icloudAppPassword && !settings.hasIcloudAppPassword)
+                      }
+                      onClick={handleFetchICloudCalendars}
+                    >
+                      <Cloud size={14} /> {icloudBusy ? '連線中...' : '連線並讀取 iCloud 日曆'}
+                    </button>
+                  </div>
                   {(icloudCalendars.length > 0 || form.icloudCalendarUrl) && (
                     <select
                       aria-label="選擇要雙向同步的 iPhone 日曆"
@@ -974,9 +975,8 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                         });
                       }}
                       style={{
-                        flex: 1,
-                        minWidth: 120,
-                        padding: '6px 10px',
+                        width: '100%',
+                        padding: '8px 10px',
                         borderRadius: 8,
                         border: '1px solid var(--border)',
                         fontSize: 13.5,
@@ -995,20 +995,19 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                       ))}
                     </select>
                   )}
+                  {form.icloudCalendarUrl && (
+                    <div>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={icloudBusy}
+                        onClick={handleSyncICloudNow}
+                      >
+                        <RefreshCw size={14} /> 立即雙向同步
+                      </button>
+                    </div>
+                  )}
                 </div>
-
-                {form.icloudCalendarUrl && (
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={icloudBusy}
-                      onClick={handleSyncICloudNow}
-                    >
-                      <RefreshCw size={14} /> 立即雙向同步
-                    </button>
-                  </div>
-                )}
 
                 {icloudStatus && (
                   <div
