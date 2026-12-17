@@ -61,18 +61,23 @@
         </div>
 
         <div class="tab-panel active" id="panel-railway" role="tabpanel">
-          <div class="callout callout-warn" style="margin-top:0;margin-bottom:14px;">
-            <strong>方案說明：</strong>新帳號免綁信用卡即享 30 天試用額度（$5），到期後可切換至 Railway Free 方案繼續使用（系統會自動在行事曆建立第 29 天切換提醒；Free 方案 72 小時穩定度持續實測中，實際免費額度請以 Railway 最新頁面為準）。
+          <div style="margin-bottom:16px;">
+            <a
+              href="https://railway.com/deploy/W-qrQK?referralCode=qsm1ls&amp;utm_medium=integration&amp;utm_source=template&amp;utm_campaign=generic"
+              target="_blank"
+              rel="noreferrer"
+              class="btn btn-primary"
+              style="display:inline-flex;align-items:center;gap:8px;font-size:1rem;padding:12px 22px;text-decoration:none;"
+            >
+              🚀 一鍵部署到 Railway（免設定）
+            </a>
           </div>
           <ol>
-            <li>前往 <a href="https://railway.com" target="_blank" rel="noreferrer">railway.com</a> 以 <strong>Gmail（Google 帳號）或 Email</strong> 註冊登入（無需綁信用卡），點 <strong>New Project → Deploy a Docker Image</strong>，貼上映像名稱（<strong>免設任何環境變數</strong>）：
-              <pre>ghcr.io/aicoding0625/whatschedule:latest</pre>
-            </li>
-            <li>在畫布對服務按右鍵選 <strong>Attach Volume</strong>，Mount Path 填 <code>/app/data</code>；再到 <strong>Settings → Networking</strong> 按 <strong>Generate Domain</strong>，按 <strong>Deploy</strong>。</li>
-            <li>約 1 分鐘後開啟專屬 HTTPS 網址，<strong>首次進入直接設定您的登入密碼</strong>即可開始使用（預設時區香港，進 App 後可隨時下拉修改）。</li>
+            <li>點擊上方按鈕，使用 <strong>Gmail（Google 帳號）或 Email</strong> 登入 Railway（無需綁信用卡），直接按下 <strong>Deploy Now</strong>（映像、資料磁碟與 HTTPS 網址皆已自動配好，免填任何環境變數）。</li>
+            <li>等待約 1 分鐘部署完成後，點擊產生的 <code>https://...up.railway.app</code> 網址，<strong>首次進入直接設定您的登入密碼</strong>即可開始使用（預設時區為香港，進 App 後可隨時下拉切換）。</li>
           </ol>
           <div class="callout callout-warn">
-            <strong>小提醒：</strong>建議定期使用設定頁的「匯出備份」保存資料。一鍵部署範本連結準備完成後將直接更新於此。
+            <strong>方案與備份說明：</strong>新帳號免綁信用卡即享 30 天試用額度（$5），到期後可切換至 Railway Free 方案繼續使用（系統會自動在行事曆建立第 29 天切換提醒；Free 方案 72 小時穩定度持續實測中，實際免費額度請以 Railway 最新頁面為準）。建議定期使用設定頁的「匯出備份」保存資料。
           </div>
         </div>
 
