@@ -333,7 +333,7 @@ export function App() {
                 • 今日剩餘行程推播：<code>{settings?.dailyTodayTimes || '07:30,11:30,17:30'}</code>
               </div>
               <div>
-                • 夜間預告（明天至週日＋待辦）：<code>{settings?.dailyTomorrowTimes || '23:00'}</code>
+                • 夜間預告（本週／下週＋待辦）：<code>{settings?.dailyTomorrowTimes || '23:00'}</code>
               </div>
               <div>• 時區：<code>{settings?.timezone || 'Asia/Hong_Kong'}</code></div>
             </div>

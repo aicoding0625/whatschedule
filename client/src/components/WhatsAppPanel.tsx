@@ -84,7 +84,7 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
     setTestMsg(null);
     try {
       await api.testWhatsApp();
-      setTestMsg('✅ 已發送測試訊息到你的 WhatsApp「傳訊息給自己」聊天室！');
+      setTestMsg('✅ 已發送測試訊息到你的 WhatsApp（傳訊息給自己或指定群組）！');
     } catch (err) {
       setTestMsg(`⚠️ ${err instanceof Error ? err.message : '發送失敗'}`);
     } finally {
@@ -253,7 +253,7 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
               {status.userName || '已登入'} {status.phoneNumber ? `(+${status.phoneNumber})` : ''}
             </div>
             <div style={{ fontSize: 12.5, marginTop: 4, color: '#15803d' }}>
-              直接在手機 WhatsApp 的「傳訊息給自己」聊天室打字，就能安排、修改或查詢行程！
+              直接在 WhatsApp（傳訊息給自己或指定群組）打字或丟截圖，就能管理行程與待辦！
             </div>
           </div>
         )}

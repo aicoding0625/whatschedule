@@ -318,7 +318,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
     if (!file) return;
     if (
       !window.confirm(
-        '確定要匯入此備份嗎？還原後會覆蓋目前資料庫與 WhatsApp 憑證、清除全部舊登入狀態，並自動重啟服務；重啟後請使用「備份檔內的帳號密碼」重新登入。'
+        '確定要匯入此備份嗎？還原後會覆蓋目前資料庫與 WhatsApp 憑證、清除全部舊登入狀態，並自動重啟服務；重啟後請使用「備份檔內的密碼」重新登入。'
       )
     ) {
       return;
@@ -520,17 +520,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
               </label>
               <div className="byok-guide">
                 <div style={{ fontSize: 12.5, color: '#1e3a8a', lineHeight: 1.55 }}>
-                  統一透過 <strong>OpenRouter</strong> 接入 AI（香港、台灣與全球皆可直連，支援看懂截圖排程）。
-                  <br />
-                  • <strong>付費模型</strong>（推薦，例如 <code>qwen/qwen3-vl-235b-a22b-instruct</code>）：穩定不排隊、看圖與中文排程最準，按實際用量計費，<strong>個人日常使用儲值幾美元就夠用 1 年</strong>。
-                  <br />
-                  • <strong>免費模型</strong>（零成本試用）：名稱含 <code>:free</code> 的模型（例如 <code>google/gemma-3-27b-it:free</code>），但有頻率與每日額度限制。
-                  <br />
-                  ※ 實際免費額度、收費標準與可用模型清單一律以{' '}
-                  <a href="https://openrouter.ai/models" target="_blank" rel="noopener noreferrer">
-                    OpenRouter 官方網站
-                  </a>{' '}
-                  為準。
+                  統一透過 <strong>OpenRouter</strong> 接入 AI（香港／台灣／全球皆可直連，支援看懂截圖排程）。下方選單會即時同步 OpenRouter 所有支援看圖的免費與收費模型及最新費率。
                 </div>
                 <a
                   href="https://openrouter.ai/keys"
@@ -1130,7 +1120,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                     />
                   </div>
                   <div className="field">
-                    <label>明日預告（週日自動附下週全部）</label>
+                    <label>夜間預告（本週行程／週日附下週）</label>
                     <input
                       type="text"
                       value={form.dailyTomorrowTimes}
@@ -1154,7 +1144,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                     disabled={digestBusy}
                     onClick={() => handleTestDigest('tomorrow')}
                   >
-                    測試明日預告
+                    測試本週預告
                   </button>
                   <button
                     type="button"
