@@ -24,19 +24,19 @@
     <section class="grid-3">
       <div class="card">
         <h3>💬 日常全在 WhatsApp</h3>
-        <p>打字或丟截圖就能新增、查詢與修改行程，並附手機專屬行事曆看板，不用多裝一個 App。</p>
+        <p>打字或丟截圖即可增查改行程與待辦，附專屬手機看板，免多裝 App。</p>
       </div>
       <div class="card">
         <h3>🔒 資料完全屬於你</h3>
-        <p>你的行事曆、待辦與 AI 金鑰全部保存在你自己的主機裡，本網站不收集任何帳號或資料。</p>
+        <p>行程、待辦與 AI 金鑰全部留在你的主機，本頁不收集任何資料。</p>
       </div>
       <div class="card">
-        <h3>✨ 三種架設方式任選</h3>
-        <p>支援全網頁一鍵部署（Railway）、Google Cloud 主機，或裝在自家電腦與 NAS（Docker）。</p>
+        <h3>✨ 三種架設任選</h3>
+        <p>支援 Railway 一鍵部署、Google Cloud，或自家電腦／NAS（Docker）。</p>
       </div>
     </section>
 
-    <h2 class="section-title" id="setup">三步驟設定 <span style="font-size:0.9rem;font-weight:600;color:#6ee7b7;">（約 10 分鐘完成）</span></h2>
+    <h2 class="section-title" id="setup">三步驟設定 <span style="font-size:0.9rem;font-weight:600;color:#6ee7b7;">（約 5～10 分鐘）</span></h2>
 
     <div class="step-list">
       <article class="step">
@@ -48,15 +48,15 @@
         <div class="tab-bar" role="tablist" aria-label="安裝方式">
           <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="railway">
             <span class="tab-title">Railway <span class="tab-badge">推薦</span></span>
-            <span class="tab-sub">免綁卡試用，全網頁點選約 2 分鐘完成</span>
+            <span class="tab-sub">免綁卡試用，全網頁約 2 分鐘</span>
           </button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="gcp">
             <span class="tab-title">Google Cloud <span class="tab-badge">次選</span></span>
-            <span class="tab-sub">已有 GCP 帳號且熟悉基本指令排障</span>
+            <span class="tab-sub">已有 GCP 帳號，貼一行指令部署</span>
           </button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docker">
             <span class="tab-title">自家主機 Docker <span class="tab-badge">進階</span></span>
-            <span class="tab-sub">家用電腦、NAS、樹莓派或平價 VPS</span>
+            <span class="tab-sub">家用電腦、NAS、樹莓派或 VPS</span>
           </button>
         </div>
 
@@ -84,23 +84,23 @@
 
         <div class="tab-panel" id="panel-gcp" role="tabpanel">
           <div class="callout callout-warn" style="margin-top:0;margin-bottom:14px;">
-            <strong>注意事項：</strong>部分地區（例如香港）開通 Google Cloud 可能需預付帳單押金（如 HK$250），且外部 IPv4 與網路流量是否計費請以 Google Cloud 最新條款與實際帳單為準。若你不熟悉 Cloud Shell 或指令排障，建議優先使用 Railway。
+            <strong>注意：</strong>部分地區（如香港）開通 GCP 可能需預付押金（如 HK$250），外部 IPv4 計費依官方帳單為準；新手建議優先用 Railway。
           </div>
           <ol>
-            <li>確認你的 Google Cloud 帳號已完成開通並連結結帳帳號（<a href="https://cloud.google.com/free" target="_blank" rel="noreferrer">Google Cloud 免費方案說明</a>）。</li>
-            <li>用電腦開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>，貼上以下指令並按 Enter，依畫面提示設定一組 <strong>8 碼以上</strong>的登入密碼：
+            <li>先開通 <a href="https://cloud.google.com/free" target="_blank" rel="noreferrer">Google Cloud 免費方案</a> 並連結結帳帳號。</li>
+            <li>開啟 <a href="https://shell.cloud.google.com" target="_blank" rel="noreferrer">Google Cloud Shell</a>，貼上指令並依提示設定密碼：
               <pre>curl -fsSL https://raw.githubusercontent.com/aicoding0625/whatschedule/main/scripts/gcp-docker-deploy.sh -o gcp-docker-deploy.sh &amp;&amp; bash gcp-docker-deploy.sh</pre>
             </li>
-            <li>腳本會即時顯示 SSH 連線與初始化進度；完成後點擊畫面顯示的 <code>https://...sslip.io</code> 網址即可登入。日後升級新版重跑 <code>bash gcp-docker-deploy.sh</code> 即可保留資料。</li>
+            <li>完成後點擊畫面顯示的 <code>https://...sslip.io</code> 即可登入；日後重跑 <code>bash gcp-docker-deploy.sh</code> 可續裝或升級（保留資料）。</li>
           </ol>
           <div class="callout callout-warn">
-            <strong>小提醒：</strong>若中途斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可續裝。若手動「停止再啟動」VM，網址 IP 可能會變更。另外本映像亦支援 <code>arm64</code>（如 Oracle Cloud Always Free），但 Oracle 具 7 天閒置回收風險，使用時建議搭配定期匯出備份。
+            <strong>提醒：</strong>手動停機再開機 IP 可能變動；本映像亦支援 <code>arm64</code>（如 Oracle Free，但有 7 天閒置回收風險，請定期備份）。
           </div>
         </div>
 
         <div class="tab-panel" id="panel-docker" role="tabpanel">
           <ol>
-            <li>啟動官方 Docker 容器（支援 <code>amd64</code> / <code>arm64</code>，資料保存在 <code>./data</code>，免設環境變數）：
+            <li>啟動容器（支援 <code>amd64</code> / <code>arm64</code>，免設環境變數，資料存於 <code>./data</code>）：
               <pre>mkdir -p ~/whatschedule/data &amp;&amp; cd ~/whatschedule
 docker run -d \
   --name whatschedule \
@@ -110,13 +110,13 @@ docker run -d \
   -v "$PWD/data:/app/data" \
   ghcr.io/aicoding0625/whatschedule:latest</pre>
             </li>
-            <li>使用 <strong>Cloudflare Tunnel</strong>（免公網 IP、免開防火牆）、<strong>Caddy</strong> 或 <strong>Nginx</strong> 將你的 HTTPS 網址反向代理至 <code>http://127.0.0.1:3001</code>，首次開啟直接設定登入密碼即可使用。</li>
+            <li>用 <strong>Cloudflare Tunnel</strong>、<strong>Caddy</strong> 或 <strong>Nginx</strong> 反代 HTTPS 至 <code>127.0.0.1:3001</code>，首次開啟設密碼即可使用。</li>
           </ol>
           <details class="faq" style="margin-top:14px;">
-            <summary>👨‍👩‍👧 親友／家庭自架共用模式（選用・進階）</summary>
+            <summary>👨‍👩‍👧 親友／家庭自架共用（選用）</summary>
             <div class="faq-body">
-              <p>若你已有自家常開主機或 NAS，想讓親友免架主機直接註冊使用，可將環境變數改為 <code>SINGLE_OWNER_MODE=false</code>，並<strong>必須同時設定 <code>SETUP_CODE=你的邀請碼</code></strong>（未設定邀請碼時系統會自動關閉公開註冊，避免陌生人闖入）。</p>
-              <p style="margin-top:8px;"><strong>隱私透明說明：</strong>本專案不提供官方中心化代管；在自架共用模式下，主機管理者在技術上可存取同台主機內所有成員的資料與 WhatsApp 登入憑證，僅建議用於高度信任的家人或好友圈。</p>
+              <p>設 <code>SINGLE_OWNER_MODE=false</code> 並<strong>必填 <code>SETUP_CODE=邀請碼</code></strong>，即可讓親友在同台主機各自註冊使用（未設邀請碼會自動鎖定註冊）。</p>
+              <p style="margin-top:6px;"><strong>隱私提醒：</strong>本專案無官方代管；主機管理者技術上可存取同機成員資料與 WhatsApp 憑證，僅限信任親友圈使用。</p>
             </div>
           </details>
         </div>
@@ -128,9 +128,9 @@ docker run -d \
           <h3>在您專屬的 WhatSchedule 內繼續設定</h3>
         </div>
         <ol>
-          <li>打開剛建好的專屬網址，<strong>首次進入設定您的登入密碼</strong>（免記帳號，日後登入也只需輸入密碼）。</li>
-          <li>依畫面卡片完成 <strong>WhatsApp 連線</strong>（支援單支手機 8 碼配對或 QR Code）與 <strong>AI 設定</strong>（下拉選單即時提供免費與平價模型）。</li>
-          <li><strong>選填</strong>：綁定 <strong>行事曆同步</strong>（Apple iCloud / Google 日曆）並開啟 <strong>手機鎖屏推播通知</strong>。</li>
+          <li>首次開啟網址設定登入密碼（免記帳號，日後只需輸入密碼）。</li>
+          <li>完成 <strong>WhatsApp 連線</strong>（單支手機 8 碼配對或 QR Code）與 <strong>AI 設定</strong>（下拉選單即時提供免費／平價看圖模型）。</li>
+          <li><strong>選填</strong>：綁定 <strong>iCloud / Google 日曆同步</strong>、開啟 <strong>手機鎖屏推播</strong>，或建一人群組享獨立通知鈴聲。</li>
         </ol>
       </article>
 
@@ -140,9 +140,9 @@ docker run -d \
           <h3>在 WhatsApp 開始使用</h3>
         </div>
         <ul>
-          <li>直接傳一句話（例如「明天下午 3 點開會」、「週五前繳電費」）或丟一張機票／訂位截圖，AI 立即幫你記好行程與待辦限期。</li>
-          <li>傳「看行事曆」或「看待辦」，隨時一鍵開啟專屬手機看板，並可直接勾選標記待辦完成。</li>
-          <li>每日定時自動提醒剩餘行程與 5 日內到期待辦，不錯過任何重要事項。</li>
+          <li>傳一句話（如「明天 3 點開會」、「週五前繳費」）或丟截圖，AI 立即幫你建好行程與待辦限期。</li>
+          <li>傳「看行事曆」或「看待辦」一鍵開手機看板，並可直接勾選待辦完成。</li>
+          <li>每日定時推播剩餘行程、5 日內到期待辦與每晚新版更新提示。</li>
         </ul>
       </article>
     </div>
@@ -153,7 +153,7 @@ docker run -d \
       <details class="faq">
         <summary>🔑 忘記登入密碼怎麼辦？</summary>
         <div class="faq-body">
-          若 WhatsApp 已連線，直接在登入頁點「<strong>忘記密碼？透過 WhatsApp 驗證碼重設</strong>」，即可收到 6 位數驗證碼立即重設密碼；若 WhatsApp 當下未連線，則可在部署環境變數（或 <code>.env</code>）新增 <code>RESET_OWNER_PASSWORD=你的新密碼</code>（至少 8 碼）並重啟服務。
+          WhatsApp 已連線時，在登入頁點「<strong>透過 WhatsApp 驗證碼重設</strong>」收 6 碼即重設；未連線則在環境變數新增 <code>RESET_OWNER_PASSWORD=新密碼</code>（8 碼以上）並重啟即可。
         </div>
       </details>
 
@@ -161,9 +161,9 @@ docker run -d \
         <summary>⚠️ 使用須知與隱私保護</summary>
         <div class="faq-body">
           <ul>
-            <li><strong>WhatsApp 連線</strong>：本助理透過網頁版協議連結你的個人帳號，僅讀取你指定的個人對話或專屬助理群組、不會主動群發。若遇 WhatsApp 更新導致斷線，至設定頁重新配對即可。</li>
-            <li><strong>防誤刪保護</strong>：透過圖片截圖觸發的修改或刪除行程操作，系統會先列出明細暫緩執行，待你回覆「確認」後才會異動。</li>
-            <li><strong>隱私零留存</strong>：本引導網站不存放任何 Cookie 或使用者資料，所有行程與金鑰皆完全保留在你自己的主機內。</li>
+            <li><strong>WhatsApp 連線</strong>：透過網頁版協議僅讀取你指定的個人對話或專屬群組，不會主動群發；屬非官方連線，若斷線重新配對即可。</li>
+            <li><strong>防誤刪保護</strong>：截圖觸發的修改或刪除會先暫緩，待你回覆「確認」才執行。</li>
+            <li><strong>隱私與備份</strong>：本頁不留存任何資料；所有資料都在你的主機內，建議定期使用內建「匯出備份」。</li>
           </ul>
         </div>
       </details>
