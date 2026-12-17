@@ -163,10 +163,21 @@ try {
   });
   assert(otpReqOffline.status === 400, 'Forgot-password OTP request returns 400 when WhatsApp disconnected');
 
+  const otpResetWeak = await fetch(`${srv.base}/api/auth/forgot-password/reset`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'owner', otp: '123456', newPassword: 'weakpassword' }),
+  });
+  const otpResetWeakBody = await otpResetWeak.json();
+  assert(
+    otpResetWeak.status === 400 && String(otpResetWeakBody.error || '').includes('大寫英文'),
+    'Forgot-password OTP reset validates strong password BEFORE checking/consuming OTP (400)'
+  );
+
   const otpResetBad = await fetch(`${srv.base}/api/auth/forgot-password/reset`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'owner', otp: '123456', newPassword: 'newpassword99' }),
+    body: JSON.stringify({ username: 'owner', otp: '123456', newPassword: 'StrongPassword99!' }),
   });
   assert(otpResetBad.status === 400, 'Forgot-password OTP reset rejects invalid/missing OTP (400)');
 

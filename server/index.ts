@@ -55,6 +55,7 @@ import {
   updateSettings,
   updateTodo,
   upsertPushSubscription,
+  validateStrongPassword,
   verifyPassword,
 } from './db.js';
 
@@ -314,6 +315,10 @@ interface PasswordResetOtpEntry {
   attempts: number;
 }
 const passwordResetOtps = new Map<string, PasswordResetOtpEntry>();
+const passwordResetCooldowns = new Map<string, number>();
+const passwordResetSendHistory = new Map<string, number[]>();
+const OTP_HOURLY_LIMIT = 3;
+const OTP_DAILY_LIMIT = 10;
 
 app.post('/api/auth/forgot-password/request', authRateLimit, async (req, res) => {
   const username = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
@@ -329,10 +334,26 @@ app.post('/api/auth/forgot-password/request', authRateLimit, async (req, res) =>
   }
 
   const now = Date.now();
-  const existing = passwordResetOtps.get(user.id);
-  if (existing && now < existing.cooldownUntil) {
-    const remain = Math.ceil((existing.cooldownUntil - now) / 1000);
+  const cooldownUntil = Math.max(
+    passwordResetCooldowns.get(user.id) ?? 0,
+    passwordResetOtps.get(user.id)?.cooldownUntil ?? 0
+  );
+  if (now < cooldownUntil) {
+    const remain = Math.ceil((cooldownUntil - now) / 1000);
     res.status(429).json({ error: `請等待 ${remain} 秒後再重新發送驗證碼` });
+    return;
+  }
+
+  const history = (passwordResetSendHistory.get(user.id) ?? []).filter(
+    (ts) => now - ts < 24 * 60 * 60 * 1000
+  );
+  const lastHourCount = history.filter((ts) => now - ts < 60 * 60 * 1000).length;
+  if (lastHourCount >= OTP_HOURLY_LIMIT || history.length >= OTP_DAILY_LIMIT) {
+    passwordResetSendHistory.set(user.id, history);
+    res.status(429).json({
+      error:
+        '發送驗證碼次數已達上限（每小時最多 3 次、每日最多 10 次）。請稍後再試，或改用環境變數 RESET_OWNER_PASSWORD 重設密碼。',
+    });
     return;
   }
 
@@ -354,10 +375,14 @@ app.post('/api/auth/forgot-password/request', authRateLimit, async (req, res) =>
     return;
   }
 
+  history.push(now);
+  passwordResetSendHistory.set(user.id, history);
+  const nextCooldown = now + 60 * 1000;
+  passwordResetCooldowns.set(user.id, nextCooldown);
   passwordResetOtps.set(user.id, {
     otpHash: hashPassword(otp),
     expiresAt: now + 5 * 60 * 1000,
-    cooldownUntil: now + 60 * 1000,
+    cooldownUntil: nextCooldown,
     attempts: 0,
   });
 
@@ -379,8 +404,11 @@ app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
     });
     return;
   }
-  if (newPassword.length < 8) {
-    res.status(400).json({ error: '新密碼長度至少需 8 個字元' });
+
+  // Validate password strength BEFORE consuming or invalidating the OTP
+  const pwdErr = validateStrongPassword(newPassword);
+  if (pwdErr) {
+    res.status(400).json({ error: pwdErr });
     return;
   }
 
@@ -398,8 +426,9 @@ app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
   }
 
   if (entry.attempts >= 5) {
+    // Keep passwordResetCooldowns intact so attacker cannot immediately request a new OTP
     passwordResetOtps.delete(user.id);
-    res.status(400).json({ error: '錯誤次數過多，驗證碼已作廢，請重新發送' });
+    res.status(400).json({ error: '錯誤次數過多，驗證碼已作廢，請稍候再重新發送' });
     return;
   }
 
@@ -407,8 +436,9 @@ app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
     entry.attempts += 1;
     const remain = Math.max(0, 5 - entry.attempts);
     if (remain === 0) {
+      // Keep passwordResetCooldowns intact
       passwordResetOtps.delete(user.id);
-      res.status(400).json({ error: '錯誤次數過多，驗證碼已作廢，請重新發送' });
+      res.status(400).json({ error: '錯誤次數過多，驗證碼已作廢，請稍候再重新發送' });
       return;
     }
     res.status(400).json({ error: `驗證碼不正確（剩餘 ${remain} 次機會）` });
@@ -416,6 +446,7 @@ app.post('/api/auth/forgot-password/reset', authRateLimit, (req, res) => {
   }
 
   passwordResetOtps.delete(user.id);
+  passwordResetCooldowns.delete(user.id);
   resetUserPasswordById(user.id, newPassword);
   const session = createSession(user.id);
   setSessionCookie(req, res, session.token);
