@@ -30,89 +30,13 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
-interface OpenRouterModelPreset {
+interface OpenRouterModelOption {
   id: string;
   label: string;
   tier: 'paid' | 'free';
   rateText: string;
   estimate5Usd: string;
-  note: string;
 }
-
-const OPENROUTER_MODEL_PRESETS: OpenRouterModelPreset[] = [
-  {
-    id: 'qwen/qwen3-vl-235b-a22b-instruct',
-    label: 'Qwen3 VL 235B（收費・推薦，中文與看圖最準）',
-    tier: 'paid',
-    rateText: '輸入 $0.21 / 輸出 $1.90（每百萬 tokens）',
-    estimate5Usd: '約 1 年以上（約 5,000 次對話）',
-    note: '穩定不排隊，中文語意與複雜截圖解析準確度最高。',
-  },
-  {
-    id: 'google/gemini-2.5-flash-lite',
-    label: 'Gemini 2.5 Flash Lite（收費・超省錢極速）',
-    tier: 'paid',
-    rateText: '輸入 $0.10 / 輸出 $0.40（每百萬 tokens）',
-    estimate5Usd: '約 2～3 年（約 15,000 次對話）',
-    note: '回應極快、費用極低，支援看懂截圖與日常排程。',
-  },
-  {
-    id: 'qwen/qwen3-vl-30b-a3b-instruct',
-    label: 'Qwen3 VL 30B（收費・高 CP 值）',
-    tier: 'paid',
-    rateText: '輸入 $0.15 / 輸出 $0.60（每百萬 tokens）',
-    estimate5Usd: '約 2 年（約 10,000 次對話）',
-    note: '輕量視覺模型，兼顧速度、中文準度與低成本。',
-  },
-  {
-    id: 'openai/gpt-4o-mini',
-    label: 'GPT-4o mini（收費・經典穩定）',
-    tier: 'paid',
-    rateText: '輸入 $0.15 / 輸出 $0.60（每百萬 tokens）',
-    estimate5Usd: '約 2 年（約 10,000 次對話）',
-    note: 'OpenAI 經典平價模型，支援看圖與穩定 JSON 輸出。',
-  },
-  {
-    id: 'openai/gpt-4.1-mini',
-    label: 'GPT-4.1 mini（收費・進階推理）',
-    tier: 'paid',
-    rateText: '輸入 $0.40 / 輸出 $1.60（每百萬 tokens）',
-    estimate5Usd: '約 8～12 個月（約 3,800 次對話）',
-    note: '較強的複雜行程推理與長文整理能力。',
-  },
-  {
-    id: 'nvidia/nemotron-3.5-super-vl:free',
-    label: 'Nemotron 3.5 Super VL（免費・支援看圖）',
-    tier: 'free',
-    rateText: '$0（免費額度內）',
-    estimate5Usd: '免費試用（免儲值）',
-    note: '零成本試用且支援看截圖；免費模型有頻率與每日上限，遇限流系統會自動切換備援免費模型。',
-  },
-  {
-    id: 'google/gemma-4-31b-it:free',
-    label: 'Gemma 4 31B（免費・支援看圖）',
-    tier: 'free',
-    rateText: '$0（免費額度內）',
-    estimate5Usd: '免費試用（免儲值）',
-    note: 'Google 開源視覺模型，零成本試用，有免費頻率與每日額度限制。',
-  },
-  {
-    id: 'google/gemma-4-26b-a4b-it:free',
-    label: 'Gemma 4 26B（免費・支援看圖）',
-    tier: 'free',
-    rateText: '$0（免費額度內）',
-    estimate5Usd: '免費試用（免儲值）',
-    note: '輕量開源視覺模型，回應較快，有免費頻率與每日額度限制。',
-  },
-  {
-    id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
-    label: 'Nemotron 3 Nano Omni 30B（免費・支援看圖）',
-    tier: 'free',
-    rateText: '$0（免費額度內）',
-    estimate5Usd: '免費試用（免儲值）',
-    note: '支援視覺與推理的免費備援模型，有免費頻率與每日額度限制。',
-  },
-];
 
 function estimateFiveUsdDuration(promptPerMillion: number, completionPerMillion: number): string {
   // ~2,000 input + ~300 output tokens per WhatsApp turn, ~15 turns/day
@@ -122,8 +46,9 @@ function estimateFiveUsdDuration(promptPerMillion: number, completionPerMillion:
   const months = totalTurns / (15 * 30);
   if (months >= 24) return `約 ${Math.round(months / 12)} 年（約 ${totalTurns.toLocaleString()} 次對話）`;
   if (months >= 12) return `約 1～2 年（約 ${totalTurns.toLocaleString()} 次對話）`;
-  const m = Math.max(1, Math.round(months));
-  return `約 ${m} 個月（約 ${totalTurns.toLocaleString()} 次對話）`;
+  if (months >= 1) return `約 ${Math.round(months)} 個月（約 ${totalTurns.toLocaleString()} 次對話）`;
+  const days = Math.max(1, Math.round(totalTurns / 15));
+  return `約 ${days} 天（約 ${totalTurns.toLocaleString()} 次對話）`;
 }
 
 const TIMEZONE_OPTIONS = [
@@ -195,47 +120,43 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   const [waGroups, setWaGroups] = useState<Array<{ jid: string; subject: string }>>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [groupsErr, setGroupsErr] = useState<string | null>(null);
-  const [modelPresets, setModelPresets] = useState<OpenRouterModelPreset[]>(OPENROUTER_MODEL_PRESETS);
+  const [modelPresets, setModelPresets] = useState<OpenRouterModelOption[]>([]);
+  const [loadingModels, setLoadingModels] = useState(false);
   const [modelsLiveSynced, setModelsLiveSynced] = useState(false);
 
   useEffect(() => {
     if (section !== 'ai') return;
     let cancelled = false;
+    setLoadingModels(true);
     api
       .getOpenRouterModels()
       .then((res) => {
-        if (cancelled || !res.models || res.models.length === 0) return;
-        const staticById = new Map(OPENROUTER_MODEL_PRESETS.map((p) => [p.id, p]));
-        const merged: OpenRouterModelPreset[] = res.models.map((m) => {
-          const base = staticById.get(m.id);
+        if (cancelled) return;
+        const list: OpenRouterModelOption[] = (res.models || []).map((m) => {
           if (m.tier === 'free') {
             return {
               id: m.id,
-              label: base?.label || `${m.name}（免費・支援看圖）`,
+              label: `${m.name}（免費）`,
               tier: 'free',
               rateText: '$0（免費額度內）',
               estimate5Usd: '免費試用（免儲值）',
-              note:
-                base?.note ||
-                '支援看懂截圖的免費模型；免費模型有頻率與每日額度限制，遇限流系統會自動切換備援免費模型。',
             };
           }
-          const rateText = `輸入 $${m.promptPerMillion.toFixed(2)} / 輸出 $${m.completionPerMillion.toFixed(2)}（每百萬 tokens）`;
           return {
             id: m.id,
-            label: base?.label || `${m.name}（收費・支援看圖）`,
+            label: `${m.name}（$${m.promptPerMillion}/$${m.completionPerMillion}）`,
             tier: 'paid',
-            rateText,
+            rateText: `輸入 $${m.promptPerMillion} / 輸出 $${m.completionPerMillion}（每百萬 tokens）`,
             estimate5Usd: estimateFiveUsdDuration(m.promptPerMillion, m.completionPerMillion),
-            note: base?.note || '支援看懂截圖與日常排程，按實際用量計費。',
           };
         });
-        if (merged.length > 0) {
-          setModelPresets(merged);
-          setModelsLiveSynced(res.live);
-        }
+        setModelPresets(list);
+        setModelsLiveSynced(res.live && list.length > 0);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingModels(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -678,56 +599,60 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
             <div className="field">
               <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span>選擇 AI 模型（僅顯示支援看圖）</span>
-                {modelsLiveSynced && (
+                {loadingModels ? (
+                  <span style={{ fontSize: 11.5, color: '#64748b' }}>載入即時清單中...</span>
+                ) : modelsLiveSynced ? (
                   <span style={{ fontSize: 11.5, color: '#15803d', fontWeight: 500 }}>
-                    ● 已同步 OpenRouter 即時清單與費率
+                    ● OpenRouter 即時清單（{modelPresets.length} 個）
                   </span>
-                )}
+                ) : null}
               </label>
-              {(() => {
+              {modelPresets.length === 0 ? (
+                <input
+                  type="text"
+                  value={form.openaiModel}
+                  onChange={(e) => setForm({ ...form, openaiModel: e.target.value })}
+                  placeholder={loadingModels ? '正在從 OpenRouter 載入支援看圖模型...' : '輸入 OpenRouter 模型 ID'}
+                />
+              ) : (() => {
                 const matchedPreset = modelPresets.find((p) => p.id === form.openaiModel);
-                const isCustom = !matchedPreset;
+                const freeModels = modelPresets.filter((p) => p.tier === 'free');
+                const paidModels = modelPresets.filter((p) => p.tier === 'paid');
                 return (
                   <>
                     <select
-                      value={isCustom ? '__custom__' : form.openaiModel}
+                      value={matchedPreset ? form.openaiModel : '__current__'}
                       onChange={(e) => {
-                        if (e.target.value === '__custom__') {
-                          setForm({ ...form, openaiModel: '' });
-                        } else {
+                        if (e.target.value !== '__current__') {
                           setForm({ ...form, openaiModel: e.target.value });
+                          setTestResult(null);
                         }
-                        setTestResult(null);
                       }}
                     >
-                      <optgroup label="收費模型（推薦・穩定不排隊）">
-                        {modelPresets.filter((p) => p.tier === 'paid').map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="免費模型（零成本試用・有頻率限制）">
-                        {modelPresets.filter((p) => p.tier === 'free').map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <option value="__custom__">自訂其他 OpenRouter 模型 ID...</option>
+                      {!matchedPreset && form.openaiModel && (
+                        <option value="__current__">{form.openaiModel}（目前設定）</option>
+                      )}
+                      {freeModels.length > 0 && (
+                        <optgroup label={`免費模型（共 ${freeModels.length} 個・支援看圖）`}>
+                          {freeModels.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {paidModels.length > 0 && (
+                        <optgroup label={`收費模型（共 ${paidModels.length} 個・依費率由低至高）`}>
+                          {paidModels.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
 
-                    {isCustom && (
-                      <input
-                        type="text"
-                        style={{ marginTop: 8 }}
-                        value={form.openaiModel}
-                        onChange={(e) => setForm({ ...form, openaiModel: e.target.value })}
-                        placeholder="貼上 OpenRouter 模型 ID，例如 qwen/qwen3-vl-235b-a22b-instruct"
-                      />
-                    )}
-
-                    {matchedPreset ? (
+                    {matchedPreset && (
                       <div
                         style={{
                           marginTop: 8,
@@ -740,7 +665,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                           color: '#334155',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
                           <span
                             className="badge"
                             style={{
@@ -755,25 +680,16 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                         </div>
                         {matchedPreset.tier === 'paid' ? (
                           <>
-                            <div>• 參考費率：{matchedPreset.rateText}</div>
+                            <div>• 即時費率：{matchedPreset.rateText}</div>
                             <div>
                               • 儲值 <strong>US$5</strong> 約可用：<strong>{matchedPreset.estimate5Usd}</strong>
                               <span style={{ color: '#64748b' }}>（依每日約 15 次對話估算）</span>
                             </div>
                           </>
                         ) : (
-                          <div>• 費用：<strong>{matchedPreset.rateText}</strong>（{matchedPreset.estimate5Usd}）</div>
+                          <div>• 費用：<strong>{matchedPreset.rateText}</strong>（有頻率與每日上限，遇限流會自動切換備援免費模型）</div>
                         )}
-                        <div style={{ color: '#64748b', marginTop: 2 }}>{matchedPreset.note}</div>
                       </div>
-                    ) : (
-                      form.openaiModel.trim() && (
-                        <div style={{ marginTop: 6, fontSize: 12, color: '#64748b' }}>
-                          {form.openaiModel.trim().endsWith(':free')
-                            ? '目前為自訂免費模型（實際額度以 OpenRouter 官網為準）。'
-                            : '目前為自訂模型（實際費率請參考 OpenRouter 官方 Models 頁面）。'}
-                        </div>
-                      )
                     )}
                   </>
                 );

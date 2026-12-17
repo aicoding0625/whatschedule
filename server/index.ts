@@ -939,15 +939,6 @@ interface CachedOpenRouterModel {
   completionPerMillion: number;
 }
 
-const CURATED_PAID_VISION_IDS = [
-  'qwen/qwen3-vl-235b-a22b-instruct',
-  'google/gemini-2.5-flash-lite',
-  'google/gemini-2.5-flash',
-  'qwen/qwen3-vl-30b-a3b-instruct',
-  'openai/gpt-4o-mini',
-  'openai/gpt-4.1-mini',
-];
-
 let openRouterModelsCache: { fetchedAt: number; models: CachedOpenRouterModel[] } | null = null;
 const OPENROUTER_MODELS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
@@ -976,39 +967,41 @@ app.get('/api/ai/openrouter-models', requireAuth, async (_req: AuthedRequest, re
       Boolean(m.id && Array.isArray(m.architecture?.input_modalities) && m.architecture!.input_modalities!.includes('image'))
     );
 
+    const freeModels: CachedOpenRouterModel[] = [];
     const paidModels: CachedOpenRouterModel[] = [];
-    for (const id of CURATED_PAID_VISION_IDS) {
-      const found = visionModels.find((m) => m.id === id);
-      if (!found || !found.id) continue;
-      const pIn = Number(found.pricing?.prompt ?? 0) * 1e6;
-      const pOut = Number(found.pricing?.completion ?? 0) * 1e6;
-      if (!Number.isFinite(pIn) || !Number.isFinite(pOut)) continue;
-      paidModels.push({
-        id: found.id,
-        name: found.name || found.id,
-        tier: 'paid',
-        promptPerMillion: Number(pIn.toFixed(3)),
-        completionPerMillion: Number(pOut.toFixed(3)),
-      });
+
+    for (const m of visionModels) {
+      if (!m.id) continue;
+      const pInRaw = Number(m.pricing?.prompt ?? -1);
+      const pOutRaw = Number(m.pricing?.completion ?? -1);
+      if (!Number.isFinite(pInRaw) || !Number.isFinite(pOutRaw) || pInRaw < 0 || pOutRaw < 0) continue;
+      const isFree = m.id.endsWith(':free') || (pInRaw === 0 && pOutRaw === 0);
+      if (isFree) {
+        freeModels.push({
+          id: m.id,
+          name: (m.name || m.id).replace(/\s*\(free\)\s*$/i, ''),
+          tier: 'free',
+          promptPerMillion: 0,
+          completionPerMillion: 0,
+        });
+      } else {
+        paidModels.push({
+          id: m.id,
+          name: m.name || m.id,
+          tier: 'paid',
+          promptPerMillion: Number((pInRaw * 1e6).toFixed(3)),
+          completionPerMillion: Number((pOutRaw * 1e6).toFixed(3)),
+        });
+      }
     }
 
-    const freeModels: CachedOpenRouterModel[] = visionModels
-      .filter((m) => {
-        const id = m.id || '';
-        const pIn = Number(m.pricing?.prompt ?? -1);
-        const pOut = Number(m.pricing?.completion ?? -1);
-        return id.endsWith(':free') || (pIn === 0 && pOut === 0);
-      })
-      .slice(0, 12)
-      .map((m) => ({
-        id: m.id!,
-        name: (m.name || m.id!).replace(/\s*\(free\)\s*$/i, ''),
-        tier: 'free' as const,
-        promptPerMillion: 0,
-        completionPerMillion: 0,
-      }));
+    freeModels.sort((a, b) => a.name.localeCompare(b.name));
+    paidModels.sort(
+      (a, b) =>
+        a.promptPerMillion + a.completionPerMillion - (b.promptPerMillion + b.completionPerMillion)
+    );
 
-    const models = [...paidModels, ...freeModels];
+    const models = [...freeModels, ...paidModels];
     if (models.length > 0) {
       openRouterModelsCache = { fetchedAt: now, models };
     }
