@@ -304,15 +304,10 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   };
 
   const handleSelectAssistantGroup = (jid: string) => {
-    const existing = form.waAllowedJids
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!existing.includes(jid)) existing.push(jid);
     setForm((prev) => ({
       ...prev,
       waListenMode: 'whitelist_only',
-      waAllowedJids: existing.join(', '),
+      waAllowedJids: jid,
       waNotifyJid: jid,
     }));
   };
@@ -622,55 +617,35 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
               </div>
             </div>
 
-            <div className="field-row">
-              <div className="field">
-                <label>WhatsApp 監聽範圍</label>
-                <select
-                  value={form.waListenMode}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      waListenMode: e.target.value as 'self' | 'whitelist' | 'whitelist_only',
-                    })
-                  }
-                >
-                  <option value="self">僅限「傳訊息給自己」</option>
-                  <option value="whitelist_only">僅限白名單／專屬群組（不監聽自己）</option>
-                  <option value="whitelist">自己對話 + 白名單 JID</option>
-                </select>
-              </div>
-              <div className="field">
-                <label>觸發前綴（選填）</label>
-                <input
-                  type="text"
-                  value={form.waTriggerPrefix}
-                  onChange={(e) => setForm({ ...form, waTriggerPrefix: e.target.value })}
-                  placeholder="留空代表全部訊息"
-                />
-              </div>
+            <div className="field">
+              <label>WhatsApp 監聽範圍</label>
+              <select
+                value={form.waListenMode}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    waListenMode: e.target.value as 'self' | 'whitelist' | 'whitelist_only',
+                  })
+                }
+              >
+                <option value="self">僅限「傳訊息給自己」</option>
+                <option value="whitelist_only">僅限專屬群組（不監聽自己）</option>
+                <option value="whitelist">自己對話 + 專屬群組</option>
+              </select>
             </div>
 
-            {(form.waListenMode === 'whitelist' || form.waListenMode === 'whitelist_only') && (
-              <div className="field">
-                <label>白名單 JID（以逗號分隔）</label>
-                <input
-                  type="text"
-                  value={form.waAllowedJids}
-                  onChange={(e) => setForm({ ...form, waAllowedJids: e.target.value })}
-                  placeholder="例如：1203630xxx@g.us, 85291234567@s.whatsapp.net"
-                />
-              </div>
-            )}
-
             <div className="field">
-              <label>提醒與定時摘要推播對象（留空＝傳訊息給自己，填入群組 JID 可享專屬鈴聲）</label>
+              <label>專屬助理群組 JID（選填，留空＝傳訊息給自己）</label>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="text"
                   style={{ flex: 1, minWidth: 200 }}
-                  value={form.waNotifyJid}
-                  onChange={(e) => setForm({ ...form, waNotifyJid: e.target.value })}
-                  placeholder="留空＝自己，或點右側按鈕挑選專屬群組"
+                  value={form.waNotifyJid || form.waAllowedJids}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setForm((prev) => ({ ...prev, waNotifyJid: v, waAllowedJids: v }));
+                  }}
+                  placeholder="留空＝自己，或按下方按鈕挑選群組"
                 />
                 <button
                   type="button"
@@ -728,6 +703,26 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                   ))}
                 </div>
               )}
+              <div
+                style={{
+                  marginTop: 10,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: '#f8fafc',
+                  border: '1px solid var(--border)',
+                  fontSize: 12.5,
+                  color: '#475569',
+                  lineHeight: 1.6,
+                }}
+              >
+                <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
+                  💡 推薦用法：建立「只有自己的專屬群組」（可設專屬鈴聲）
+                </div>
+                <div>1. 在 WhatsApp 建立新群組，先隨便加一位親友，將群組命名為「<strong>行事曆助理</strong>」。</div>
+                <div>2. 建好後把剛剛加入的親友<strong>移出群組</strong>，群組就只剩你一個人。</div>
+                <div>3. 回到這裡按「<strong>讀取我的 WhatsApp 群組</strong>」點選該群組並儲存設定。</div>
+                <div>4. 在 WhatsApp 打開該群組資訊頁即可自訂專屬通知鈴聲，也不會跟「傳訊息給自己」混在一起！</div>
+              </div>
             </div>
               </>
             )}
