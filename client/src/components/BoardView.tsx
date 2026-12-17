@@ -226,6 +226,33 @@ export function BoardView() {
     }
   };
 
+  const handleToggleTodo = async (todo: TodoItem) => {
+    const nextCompleted = !todo.completed;
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            todos: prev.todos.map((item) =>
+              item.id === todo.id ? { ...item, completed: nextCompleted } : item
+            ),
+          }
+        : prev
+    );
+    try {
+      const resp = await fetch(`/api/board/todos/${encodeURIComponent(todo.id)}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed: nextCompleted }),
+      });
+      if (!resp.ok) {
+        await loadBoard();
+      }
+    } catch {
+      await loadBoard();
+    }
+  };
+
   if (error) {
     return (
       <div className="auth-shell">
@@ -246,6 +273,7 @@ export function BoardView() {
   }
 
   const openTodos = data.todos.filter((t) => !t.completed);
+  const completedTodos = data.todos.filter((t) => t.completed);
   const upcomingCount = data.events.filter((e) => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -490,40 +518,99 @@ export function BoardView() {
         )}
 
         {tab === 'todos' && (
-          <div className="card board-group-card">
-            <div className="board-group-header">
-              未完成待辦事項（共 {openTodos.length} 項）
-            </div>
-            <div className="board-group-body">
-              {openTodos.length === 0 ? (
-                <div className="empty-state">目前沒有未完成的待辦事項 ✨</div>
-              ) : (
-                openTodos.map((t) => {
-                  const dueBadge = getTodoDueBadge(t.dueDate, todayKey);
-                  return (
-                    <div key={t.id} className="board-todo-row">
-                      <span className="board-todo-bullet">
-                        {t.priority === 'high' ? '🔴' : '⬜'}
-                      </span>
-                      <div className="board-event-content">
-                        <div className="board-event-title">
-                          <span>{t.title}</span>
-                          {dueBadge && (
-                            <span
-                              className="badge"
-                              style={{ background: dueBadge.bg, color: dueBadge.color }}
-                            >
-                              {dueBadge.label}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div className="card board-group-card">
+              <div className="board-group-header">
+                未完成待辦事項（共 {openTodos.length} 項）
+              </div>
+              <div className="board-group-body">
+                {openTodos.length === 0 ? (
+                  <div className="empty-state">目前沒有未完成的待辦事項 ✨</div>
+                ) : (
+                  openTodos.map((t) => {
+                    const dueBadge = getTodoDueBadge(t.dueDate, todayKey);
+                    return (
+                      <label
+                        key={t.id}
+                        className="board-todo-row"
+                        style={{ cursor: 'pointer', alignItems: 'flex-start' }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={false}
+                          onChange={() => handleToggleTodo(t)}
+                          style={{
+                            width: 18,
+                            height: 18,
+                            marginTop: 2,
+                            accentColor: '#16a34a',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        />
+                        <div className="board-event-content">
+                          <div className="board-event-title">
+                            <span>
+                              {t.priority === 'high' ? '🔴 ' : ''}
+                              {t.title}
                             </span>
-                          )}
+                            {dueBadge && (
+                              <span
+                                className="badge"
+                                style={{ background: dueBadge.bg, color: dueBadge.color }}
+                              >
+                                {dueBadge.label}
+                              </span>
+                            )}
+                          </div>
+                          {t.notes && <div className="board-event-desc">{t.notes}</div>}
+                        </div>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+
+            {completedTodos.length > 0 && (
+              <div className="card board-group-card">
+                <div className="board-group-header">
+                  已完成待辦事項（共 {completedTodos.length} 項）
+                </div>
+                <div className="board-group-body">
+                  {completedTodos.map((t) => (
+                    <label
+                      key={t.id}
+                      className="board-todo-row"
+                      style={{ cursor: 'pointer', alignItems: 'flex-start', opacity: 0.65 }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={true}
+                        onChange={() => handleToggleTodo(t)}
+                        style={{
+                          width: 18,
+                          height: 18,
+                          marginTop: 2,
+                          accentColor: '#16a34a',
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <div className="board-event-content">
+                        <div
+                          className="board-event-title"
+                          style={{ textDecoration: 'line-through', color: '#64748b' }}
+                        >
+                          <span>{t.title}</span>
                         </div>
                         {t.notes && <div className="board-event-desc">{t.notes}</div>}
                       </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>
