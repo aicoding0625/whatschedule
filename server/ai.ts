@@ -18,6 +18,7 @@ import {
 } from './db.js';
 import { deleteEventFromICloud, pushEventToICloud } from './icloud.js';
 import type { AppSettings, CalendarEvent, TodoItem } from './types.js';
+import { checkUpdateStatus, getRestartHandler, triggerSelfUpdate } from './updater.js';
 
 export interface AssistantImageInput {
   base64: string;
@@ -718,7 +719,73 @@ export async function processAssistantMessage(
   image?: AssistantImageInput
 ): Promise<AssistantResponse> {
   const settings = getSettings(userId);
-  const tz = settings.timezone || 'Asia/Taipei';
+  const tz = settings.timezone || 'Asia/Hong_Kong';
+
+  // Programmatic WhatsApp self-update & version check commands (0 AI tokens)
+  if (!image) {
+    const cmd = userText.trim();
+    if (/^(檢查更新|查更新|有更新嗎|檢查版本)$/i.test(cmd)) {
+      const upd = await checkUpdateStatus();
+      if (!upd.latestCommit) {
+        return { reply: '⚠️ 暫時無法連線至 GitHub 檢查版本，請稍後再試。', mutated: false, actions: [] };
+      }
+      if (!upd.hasUpdate) {
+        return {
+          reply: `✅ 目前已經是最新版本（${upd.currentCommit || upd.latestCommit}），無需更新！`,
+          mutated: false,
+          actions: [],
+        };
+      }
+      const actionHint = upd.canSelfUpdate
+        ? '\n回覆「更新系統」或「更新 App」即可立即自動更新！'
+        : '\n目前為雲端容器環境，請至 Railway 按 Redeploy（或重跑部署指令）完成升級。';
+      return {
+        reply:
+          `🆕 偵測到新版本（${upd.currentCommit || '舊版'} → ${upd.latestCommit}）` +
+          (upd.latestMessage ? `\n更新內容：${upd.latestMessage}` : '') +
+          actionHint,
+        mutated: false,
+        actions: [],
+      };
+    }
+
+    if (/^(更新系統|更新\s*app|升級系統|升級\s*app|馬上更新|立即更新|自動更新)$/i.test(cmd)) {
+      const upd = await checkUpdateStatus();
+      if (upd.updating) {
+        return { reply: '⏳ 系統正在更新中，請稍候 30～60 秒完成並自動重啟。', mutated: false, actions: [] };
+      }
+      if (!upd.hasUpdate) {
+        return {
+          reply: `✅ 目前已經是最新版本（${upd.currentCommit || upd.latestCommit || '最新'}），無需更新！`,
+          mutated: false,
+          actions: [],
+        };
+      }
+      if (!upd.canSelfUpdate) {
+        return {
+          reply:
+            `🆕 偵測到新版本（${upd.currentCommit || '舊版'} → ${upd.latestCommit}），但目前為 Docker／雲端容器環境，請前往 Railway 按 Redeploy（或重跑部署腳本）完成升級，資料會完整保留。`,
+          mutated: false,
+          actions: [],
+        };
+      }
+      const restartFn = getRestartHandler();
+      if (!restartFn) {
+        return { reply: '⚠️ 尚未註冊重啟處理器，請稍後在設定頁點擊更新。', mutated: false, actions: [] };
+      }
+      setTimeout(() => {
+        triggerSelfUpdate(restartFn);
+      }, 1500);
+      return {
+        reply:
+          `🔄 偵測到新版本（${upd.currentCommit || '舊版'} → ${upd.latestCommit}）` +
+          (upd.latestMessage ? `\n更新內容：${upd.latestMessage}` : '') +
+          '\n正在背景下載並建置更新，約 30～60 秒後將自動重啟完成！',
+        mutated: false,
+        actions: ['self_update'],
+      };
+    }
+  }
 
   // Programmatic confirmation/cancellation for pending screenshot-triggered destructive actions (bypasses AI)
   const pending = getPendingActions(userId);

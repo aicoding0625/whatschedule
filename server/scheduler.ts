@@ -14,6 +14,7 @@ import {
 } from './db.js';
 import { syncUserGoogleIcs, syncUserICloud } from './icloud.js';
 import type { CalendarEvent } from './types.js';
+import { checkUpdateStatus } from './updater.js';
 import { hasPushSubscriptions, sendWebPushToUser } from './webpush.js';
 import { whatsappPool } from './whatsapp.js';
 
@@ -211,7 +212,22 @@ export async function sendDigestNow(
   const hasPush = hasPushSubscriptions(userId);
   if (waStatus.state !== 'connected' && !hasPush) return false;
 
-  const text = buildDigestMessage(userId, mode);
+  let text = buildDigestMessage(userId, mode);
+  if (mode === 'tomorrow') {
+    try {
+      const upd = await checkUpdateStatus();
+      if (upd.hasUpdate && upd.latestCommit) {
+        const verInfo = `${upd.currentCommit || '舊版'} → ${upd.latestCommit}`;
+        const summaryLine = upd.latestMessage ? `\n更新內容：${upd.latestMessage}` : '';
+        const actionLine = upd.canSelfUpdate
+          ? '\n回覆「更新系統」或「更新 App」即可立即自動更新！'
+          : '\n前往 Railway 控制台按 Redeploy（或重跑部署指令）即可升級至最新版！';
+        text += `\n\n🆕 偵測到 WhatSchedule 有新版本（${verInfo}）${summaryLine}${actionLine}`;
+      }
+    } catch {
+      // ignore update check error during nightly digest
+    }
+  }
   let waSent = false;
   if (waStatus.state === 'connected') {
     waSent = await session.sendToSelf(text);

@@ -25,6 +25,15 @@ export interface UpdateStatus {
 
 let updateInProgress = false;
 let lastUpdateError: string | null = null;
+let restartHandler: (() => void) | null = null;
+
+export function registerRestartHandler(fn: () => void): void {
+  restartHandler = fn;
+}
+
+export function getRestartHandler(): (() => void) | null {
+  return restartHandler;
+}
 
 export function isRunningInDocker(): boolean {
   try {

@@ -35,8 +35,10 @@ COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ARG BUILD_COMMIT=""
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
     && mkdir -p /app/data \
+    && if [ -n "$BUILD_COMMIT" ]; then printf '%s\n' "$BUILD_COMMIT" > /app/.build-commit; fi \
     && chown -R node:node /app
 
 VOLUME ["/app/data"]

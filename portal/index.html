@@ -51,7 +51,7 @@
             <span class="tab-sub">免綁卡試用，全網頁點選約 2 分鐘完成</span>
           </button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="gcp">
-            <span class="tab-title">Google Cloud <span class="tab-badge">備用</span></span>
+            <span class="tab-title">Google Cloud <span class="tab-badge">次選</span></span>
             <span class="tab-sub">已有 GCP 帳號且熟悉基本指令排障</span>
           </button>
           <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="docker">
@@ -83,7 +83,7 @@
 
         <div class="tab-panel" id="panel-gcp" role="tabpanel">
           <div class="callout callout-warn" style="margin-top:0;margin-bottom:14px;">
-            <strong>進階用戶須知：</strong>部分地區（例如香港）開通 Google Cloud 可能需預付帳單押金（如 HK$250），且外部 IPv4 與網路流量是否計費請以 Google Cloud 最新條款與實際帳單為準。若你不熟悉 Cloud Shell 或指令排障，建議優先使用 Railway。
+            <strong>注意事項：</strong>部分地區（例如香港）開通 Google Cloud 可能需預付帳單押金（如 HK$250），且外部 IPv4 與網路流量是否計費請以 Google Cloud 最新條款與實際帳單為準。若你不熟悉 Cloud Shell 或指令排障，建議優先使用 Railway。
           </div>
           <ol>
             <li>確認你的 Google Cloud 帳號已完成開通並連結結帳帳號（<a href="https://cloud.google.com/free" target="_blank" rel="noreferrer">Google Cloud 免費方案說明</a>）。</li>
@@ -93,7 +93,7 @@
             <li>腳本會即時顯示 SSH 連線與初始化進度；完成後點擊畫面顯示的 <code>https://...sslip.io</code> 網址即可登入。日後升級新版重跑 <code>bash gcp-docker-deploy.sh</code> 即可保留資料。</li>
           </ol>
           <div class="callout callout-warn">
-            <strong>小提醒：</strong>若中途斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可續裝。若手動「停止再啟動」VM，網址 IP 可能會變更。另外本映像亦支援 <code>arm64</code>（如 Oracle Cloud Always Free），但 Oracle 具 7 天閒置回收風險，僅建議進階用戶搭配定期匯出備份使用。
+            <strong>小提醒：</strong>若中途斷線，直接重跑 <code>bash gcp-docker-deploy.sh</code> 即可續裝。若手動「停止再啟動」VM，網址 IP 可能會變更。另外本映像亦支援 <code>arm64</code>（如 Oracle Cloud Always Free），但 Oracle 具 7 天閒置回收風險，使用時建議搭配定期匯出備份。
           </div>
         </div>
 

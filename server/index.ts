@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { processAssistantMessage, resolveCanonicalBaseUrl } from './ai.js';
-import { checkUpdateStatus, triggerSelfUpdate } from './updater.js';
+import { checkUpdateStatus, registerRestartHandler, triggerSelfUpdate } from './updater.js';
 import { getVapidPublicKey, sendWebPushToUser } from './webpush.js';
 import {
   clearSessionCookie,
@@ -1307,4 +1307,8 @@ process.on('SIGTERM', () => {
 
 process.on('SIGINT', () => {
   gracefulShutdown('SIGINT').catch(() => process.exit(1));
+});
+
+registerRestartHandler(() => {
+  gracefulShutdown('SELF_UPDATE').catch(() => process.exit(1));
 });
