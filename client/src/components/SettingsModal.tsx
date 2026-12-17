@@ -948,20 +948,19 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={
-                        icloudBusy ||
-                        !form.icloudAppleId ||
-                        (!form.icloudAppPassword && !settings.hasIcloudAppPassword)
-                      }
-                      onClick={handleFetchICloudCalendars}
-                    >
-                      <Cloud size={14} /> {icloudBusy ? '連線中...' : '連線並讀取 iCloud 日曆'}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ width: '100%', justifyContent: 'center' }}
+                    disabled={
+                      icloudBusy ||
+                      !form.icloudAppleId ||
+                      (!form.icloudAppPassword && !settings.hasIcloudAppPassword)
+                    }
+                    onClick={handleFetchICloudCalendars}
+                  >
+                    <Cloud size={14} /> {icloudBusy ? '連線中...' : '連線並讀取 iCloud 日曆'}
+                  </button>
                   {(icloudCalendars.length > 0 || form.icloudCalendarUrl) && (
                     <select
                       aria-label="選擇要雙向同步的 iPhone 日曆"
@@ -996,16 +995,15 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                     </select>
                   )}
                   {form.icloudCalendarUrl && (
-                    <div>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={icloudBusy}
-                        onClick={handleSyncICloudNow}
-                      >
-                        <RefreshCw size={14} /> 立即雙向同步
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ width: '100%', justifyContent: 'center' }}
+                      disabled={icloudBusy}
+                      onClick={handleSyncICloudNow}
+                    >
+                      <RefreshCw size={14} /> 立即雙向同步
+                    </button>
                   )}
                 </div>
 
@@ -1062,6 +1060,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 <button
                   type="button"
                   className="btn btn-sm"
+                  style={{ width: '100%', justifyContent: 'center' }}
                   disabled={googleBusy || !form.googleIcsUrl.trim()}
                   onClick={handleSyncGoogleNow}
                 >
