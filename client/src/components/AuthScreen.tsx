@@ -7,6 +7,14 @@ interface Props {
   onAuthed: (user: User) => void;
 }
 
+const getPasswordRules = (pwd: string) => [
+  { label: '至少 8 字元', ok: pwd.length >= 8 },
+  { label: '大寫英文', ok: /[A-Z]/.test(pwd) },
+  { label: '小寫英文', ok: /[a-z]/.test(pwd) },
+  { label: '數字', ok: /[0-9]/.test(pwd) },
+  { label: '符號', ok: /[^A-Za-z0-9]/.test(pwd) },
+];
+
 export function AuthScreen({ onAuthed }: Props) {
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -328,10 +336,29 @@ export function AuthScreen({ onAuthed }: Props) {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={mode === 'login' ? '請輸入密碼' : '至少 8 個字元'}
+              placeholder={mode === 'login' ? '請輸入密碼' : '至少 8 碼，含大小寫英文、數字與符號'}
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               required
             />
+            {(mode === 'register' || mode === 'forgot') && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {getPasswordRules(password).map((r) => (
+                  <span
+                    key={r.label}
+                    style={{
+                      fontSize: 11.5,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: r.ok ? '#dcfce7' : '#f1f5f9',
+                      color: r.ok ? '#15803d' : '#64748b',
+                      fontWeight: r.ok ? 600 : 400,
+                    }}
+                  >
+                    {r.ok ? '✓' : '○'} {r.label}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {(mode === 'forgot' || mode === 'register') && (
@@ -357,8 +384,12 @@ export function AuthScreen({ onAuthed }: Props) {
             style={{ width: '100%', padding: 10 }}
             disabled={
               loading ||
-              (mode === 'forgot' && (otp.length !== 6 || password.length < 8 || password !== confirmPassword)) ||
-              (mode === 'register' && (password.length < 8 || password !== confirmPassword))
+              (mode === 'forgot' &&
+                (otp.length !== 6 ||
+                  !getPasswordRules(password).every((r) => r.ok) ||
+                  password !== confirmPassword)) ||
+              (mode === 'register' &&
+                (!getPasswordRules(password).every((r) => r.ok) || password !== confirmPassword))
             }
           >
             {loading

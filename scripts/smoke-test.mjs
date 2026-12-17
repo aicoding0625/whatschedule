@@ -67,10 +67,17 @@ try {
     'Zero-env first-time setup: firstTimeSetup=true, registrationOpen=true, defaultUsername=ws'
   );
 
-  const firstReg = await fetch(`${base}/api/auth/register`, {
+  const weakReg = await fetch(`${base}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username: 'ws', password: 'password123' }),
+  });
+  assert(weakReg.status === 400, 'Password policy rejects weak password missing uppercase/symbol (400)');
+
+  const firstReg = await fetch(`${base}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'ws', password: 'Password123!' }),
   });
   assert(firstReg.status === 201, 'Zero-env first-time setup allows creating initial owner (201)');
 
@@ -199,7 +206,7 @@ try {
   const chg = await fetch(`${srv.base}/api/auth/change-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie1 },
-    body: JSON.stringify({ currentPassword: SPECIAL_PWD, newPassword: 'changedpassword2' }),
+    body: JSON.stringify({ currentPassword: SPECIAL_PWD, newPassword: 'ChangedPass2!' }),
   });
   const cookie2 = chg.headers.get('set-cookie')?.split(';')[0] || '';
   assert(chg.status === 200 && cookie2 !== cookie1, 'change-password rotates session');
@@ -268,7 +275,7 @@ try {
   const loginAfterRestore = await fetch(`${srv.base}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'owner', password: 'changedpassword2' }),
+    body: JSON.stringify({ username: 'owner', password: 'ChangedPass2!' }),
   });
   const cookieRestored = loginAfterRestore.headers.get('set-cookie')?.split(';')[0] || '';
   assert(loginAfterRestore.status === 200, 'Login succeeds after backup restore');
@@ -329,7 +336,7 @@ try {
     const loginAfterLegacy = await fetch(`${srv.base}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'owner', password: 'changedpassword2' }),
+      body: JSON.stringify({ username: 'owner', password: 'ChangedPass2!' }),
     });
     const cookieLegacy = loginAfterLegacy.headers.get('set-cookie')?.split(';')[0] || '';
     const eventsAfterLegacy = await fetch(
@@ -399,7 +406,7 @@ try {
   const chg2 = await fetch(`${srv.base}/api/auth/change-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie3 },
-    body: JSON.stringify({ currentPassword: 'resetpassword3', newPassword: 'finalpassword4' }),
+    body: JSON.stringify({ currentPassword: 'resetpassword3', newPassword: 'FinalPass4!' }),
   });
   assert(chg2.status === 200, 'Change password after reset succeeds');
   await stopServer(srv.child);
@@ -411,7 +418,7 @@ try {
   const loginFinal = await fetch(`${srv.base}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: 'owner', password: 'finalpassword4' }),
+    body: JSON.stringify({ username: 'owner', password: 'FinalPass4!' }),
   });
   assert(loginFinal.status === 200, 'Same RESET_OWNER_PASSWORD does not overwrite password on redeploy');
   await stopServer(srv.child);
@@ -580,7 +587,7 @@ const assert = (cond, msg) => {
 };
 
 // --- Pending confirmation tests ---
-const user = createUser('pendingtester', 'password123', 'Tester');
+const user = createUser('pendingtester', 'Password123!', 'Tester');
 const evConfirm = createEvent(user.id, {
   title: 'Event To Confirm Delete',
   startTime: '2026-12-22T09:00:00+08:00',

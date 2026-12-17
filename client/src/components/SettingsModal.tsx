@@ -1288,7 +1288,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                     setNewPwd(e.target.value);
                     setPwdMsg(null);
                   }}
-                  placeholder="新密碼（至少 8 碼）"
+                  placeholder="新密碼（至少 8 碼，含大小寫英文、數字與符號）"
                   autoComplete="new-password"
                 />
                 <input
@@ -1302,6 +1302,29 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                   autoComplete="new-password"
                 />
               </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {[
+                  { label: '至少 8 字元', ok: newPwd.length >= 8 },
+                  { label: '大寫英文', ok: /[A-Z]/.test(newPwd) },
+                  { label: '小寫英文', ok: /[a-z]/.test(newPwd) },
+                  { label: '數字', ok: /[0-9]/.test(newPwd) },
+                  { label: '符號', ok: /[^A-Za-z0-9]/.test(newPwd) },
+                ].map((r) => (
+                  <span
+                    key={r.label}
+                    style={{
+                      fontSize: 11.5,
+                      padding: '2px 7px',
+                      borderRadius: 999,
+                      background: r.ok ? '#dcfce7' : '#f1f5f9',
+                      color: r.ok ? '#15803d' : '#64748b',
+                      fontWeight: r.ok ? 600 : 400,
+                    }}
+                  >
+                    {r.ok ? '✓' : '○'} {r.label}
+                  </span>
+                ))}
+              </div>
               {confirmPwd && newPwd !== confirmPwd && (
                 <div style={{ fontSize: 12, color: '#b91c1c', marginTop: 4 }}>
                   兩次輸入的新密碼不一致
@@ -1311,7 +1334,16 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={pwdBusy || !currentPwd || newPwd.length < 8 || newPwd !== confirmPwd}
+                  disabled={
+                    pwdBusy ||
+                    !currentPwd ||
+                    newPwd.length < 8 ||
+                    !/[A-Z]/.test(newPwd) ||
+                    !/[a-z]/.test(newPwd) ||
+                    !/[0-9]/.test(newPwd) ||
+                    !/[^A-Za-z0-9]/.test(newPwd) ||
+                    newPwd !== confirmPwd
+                  }
                   onClick={handleChangePassword}
                 >
                   {pwdBusy ? '更新中...' : '更新密碼'}

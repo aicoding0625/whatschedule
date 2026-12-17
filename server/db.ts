@@ -201,12 +201,33 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(derived, keyBuf);
 }
 
-export function createUser(username: string, password: string, displayName?: string): User {
+export function validateStrongPassword(password: string): string | null {
+  if (
+    password.length < 8 ||
+    !/[A-Z]/.test(password) ||
+    !/[a-z]/.test(password) ||
+    !/[0-9]/.test(password) ||
+    !/[^A-Za-z0-9]/.test(password)
+  ) {
+    return '密碼需至少 8 個字元，並同時包含大寫英文、小寫英文、數字與符號';
+  }
+  return null;
+}
+
+export function createUser(
+  username: string,
+  password: string,
+  displayName?: string,
+  requireStrongPassword = true
+): User {
   const cleanUsername = username.trim().toLowerCase();
   if (!/^[a-z0-9._-]{2,32}$/.test(cleanUsername)) {
     throw new Error('帳號需為 2~32 個英文字母、數字或 . _ -');
   }
-  if (password.length < 8) {
+  if (requireStrongPassword) {
+    const pwdErr = validateStrongPassword(password);
+    if (pwdErr) throw new Error(pwdErr);
+  } else if (password.length < 8) {
     throw new Error('密碼長度至少需 8 個字元');
   }
 
@@ -339,7 +360,7 @@ export function ensureOwnerFromEnv(): void {
     const ownerUsername = (process.env.OWNER_USERNAME || 'ws').trim().toLowerCase();
     const ownerDisplay = (process.env.OWNER_DISPLAY_NAME || ownerUsername).trim();
     try {
-      const created = createUser(ownerUsername, ownerPassword, ownerDisplay);
+      const created = createUser(ownerUsername, ownerPassword, ownerDisplay, false);
       console.log(`[Auth] 已透過 OWNER_PASSWORD 建立唯一擁有者帳號：${ownerUsername}`);
       seedRailwayTrialReminderIfNeeded(created.id);
     } catch (err) {
@@ -393,8 +414,9 @@ export function changeUserPassword(
   currentPassword: string,
   newPassword: string
 ): void {
-  if (newPassword.length < 8) {
-    throw new Error('新密碼長度至少需 8 個字元');
+  const pwdErr = validateStrongPassword(newPassword);
+  if (pwdErr) {
+    throw new Error(pwdErr);
   }
   const row = db.prepare<unknown[], UserRow>(`SELECT * FROM users WHERE id = ?`).get(userId);
   if (!row) {
@@ -409,8 +431,9 @@ export function changeUserPassword(
 }
 
 export function resetUserPasswordById(userId: string, newPassword: string): void {
-  if (newPassword.length < 8) {
-    throw new Error('新密碼長度至少需 8 個字元');
+  const pwdErr = validateStrongPassword(newPassword);
+  if (pwdErr) {
+    throw new Error(pwdErr);
   }
   const row = db.prepare<unknown[], UserRow>(`SELECT * FROM users WHERE id = ?`).get(userId);
   if (!row) {
