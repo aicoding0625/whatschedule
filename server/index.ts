@@ -931,6 +931,93 @@ app.post(
   }
 );
 
+interface CachedOpenRouterModel {
+  id: string;
+  name: string;
+  tier: 'paid' | 'free';
+  promptPerMillion: number;
+  completionPerMillion: number;
+}
+
+const CURATED_PAID_VISION_IDS = [
+  'qwen/qwen3-vl-235b-a22b-instruct',
+  'google/gemini-2.5-flash-lite',
+  'google/gemini-2.5-flash',
+  'qwen/qwen3-vl-30b-a3b-instruct',
+  'openai/gpt-4o-mini',
+  'openai/gpt-4.1-mini',
+];
+
+let openRouterModelsCache: { fetchedAt: number; models: CachedOpenRouterModel[] } | null = null;
+const OPENROUTER_MODELS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+app.get('/api/ai/openrouter-models', requireAuth, async (_req: AuthedRequest, res) => {
+  const now = Date.now();
+  if (openRouterModelsCache && now - openRouterModelsCache.fetchedAt < OPENROUTER_MODELS_CACHE_TTL_MS) {
+    res.json({ models: openRouterModelsCache.models, live: true });
+    return;
+  }
+  try {
+    const resp = await fetch('https://openrouter.ai/api/v1/models', {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = (await resp.json()) as {
+      data?: Array<{
+        id?: string;
+        name?: string;
+        architecture?: { input_modalities?: string[] };
+        pricing?: { prompt?: string | number; completion?: string | number };
+      }>;
+    };
+    const rawList = Array.isArray(data.data) ? data.data : [];
+    const visionModels = rawList.filter((m) =>
+      Boolean(m.id && Array.isArray(m.architecture?.input_modalities) && m.architecture!.input_modalities!.includes('image'))
+    );
+
+    const paidModels: CachedOpenRouterModel[] = [];
+    for (const id of CURATED_PAID_VISION_IDS) {
+      const found = visionModels.find((m) => m.id === id);
+      if (!found || !found.id) continue;
+      const pIn = Number(found.pricing?.prompt ?? 0) * 1e6;
+      const pOut = Number(found.pricing?.completion ?? 0) * 1e6;
+      if (!Number.isFinite(pIn) || !Number.isFinite(pOut)) continue;
+      paidModels.push({
+        id: found.id,
+        name: found.name || found.id,
+        tier: 'paid',
+        promptPerMillion: Number(pIn.toFixed(3)),
+        completionPerMillion: Number(pOut.toFixed(3)),
+      });
+    }
+
+    const freeModels: CachedOpenRouterModel[] = visionModels
+      .filter((m) => {
+        const id = m.id || '';
+        const pIn = Number(m.pricing?.prompt ?? -1);
+        const pOut = Number(m.pricing?.completion ?? -1);
+        return id.endsWith(':free') || (pIn === 0 && pOut === 0);
+      })
+      .slice(0, 12)
+      .map((m) => ({
+        id: m.id!,
+        name: (m.name || m.id!).replace(/\s*\(free\)\s*$/i, ''),
+        tier: 'free' as const,
+        promptPerMillion: 0,
+        completionPerMillion: 0,
+      }));
+
+    const models = [...paidModels, ...freeModels];
+    if (models.length > 0) {
+      openRouterModelsCache = { fetchedAt: now, models };
+    }
+    res.json({ models, live: true });
+  } catch {
+    res.json({ models: openRouterModelsCache?.models || [], live: false });
+  }
+});
+
 app.post('/api/settings/test-ai', requireAuth, async (req: AuthedRequest, res) => {
   const saved = getSettings(req.user!.id);
   const body = (req.body ?? {}) as Partial<AppSettings>;

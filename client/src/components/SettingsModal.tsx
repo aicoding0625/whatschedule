@@ -114,6 +114,18 @@ const OPENROUTER_MODEL_PRESETS: OpenRouterModelPreset[] = [
   },
 ];
 
+function estimateFiveUsdDuration(promptPerMillion: number, completionPerMillion: number): string {
+  // ~2,000 input + ~300 output tokens per WhatsApp turn, ~15 turns/day
+  const costPerTurn = (2000 * promptPerMillion + 300 * completionPerMillion) / 1_000_000;
+  if (!Number.isFinite(costPerTurn) || costPerTurn <= 0) return '免費試用（免儲值）';
+  const totalTurns = Math.round(5 / costPerTurn);
+  const months = totalTurns / (15 * 30);
+  if (months >= 24) return `約 ${Math.round(months / 12)} 年（約 ${totalTurns.toLocaleString()} 次對話）`;
+  if (months >= 12) return `約 1～2 年（約 ${totalTurns.toLocaleString()} 次對話）`;
+  const m = Math.max(1, Math.round(months));
+  return `約 ${m} 個月（約 ${totalTurns.toLocaleString()} 次對話）`;
+}
+
 const TIMEZONE_OPTIONS = [
   { value: 'Asia/Hong_Kong', label: '香港 (Asia/Hong_Kong, UTC+8)' },
   { value: 'Asia/Taipei', label: '台北 (Asia/Taipei, UTC+8)' },
@@ -183,6 +195,51 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
   const [waGroups, setWaGroups] = useState<Array<{ jid: string; subject: string }>>([]);
   const [loadingGroups, setLoadingGroups] = useState(false);
   const [groupsErr, setGroupsErr] = useState<string | null>(null);
+  const [modelPresets, setModelPresets] = useState<OpenRouterModelPreset[]>(OPENROUTER_MODEL_PRESETS);
+  const [modelsLiveSynced, setModelsLiveSynced] = useState(false);
+
+  useEffect(() => {
+    if (section !== 'ai') return;
+    let cancelled = false;
+    api
+      .getOpenRouterModels()
+      .then((res) => {
+        if (cancelled || !res.models || res.models.length === 0) return;
+        const staticById = new Map(OPENROUTER_MODEL_PRESETS.map((p) => [p.id, p]));
+        const merged: OpenRouterModelPreset[] = res.models.map((m) => {
+          const base = staticById.get(m.id);
+          if (m.tier === 'free') {
+            return {
+              id: m.id,
+              label: base?.label || `${m.name}（免費・支援看圖）`,
+              tier: 'free',
+              rateText: '$0（免費額度內）',
+              estimate5Usd: '免費試用（免儲值）',
+              note:
+                base?.note ||
+                '支援看懂截圖的免費模型；免費模型有頻率與每日額度限制，遇限流系統會自動切換備援免費模型。',
+            };
+          }
+          const rateText = `輸入 $${m.promptPerMillion.toFixed(2)} / 輸出 $${m.completionPerMillion.toFixed(2)}（每百萬 tokens）`;
+          return {
+            id: m.id,
+            label: base?.label || `${m.name}（收費・支援看圖）`,
+            tier: 'paid',
+            rateText,
+            estimate5Usd: estimateFiveUsdDuration(m.promptPerMillion, m.completionPerMillion),
+            note: base?.note || '支援看懂截圖與日常排程，按實際用量計費。',
+          };
+        });
+        if (merged.length > 0) {
+          setModelPresets(merged);
+          setModelsLiveSynced(res.live);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [section]);
   const [currentPwd, setCurrentPwd] = useState('');
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
@@ -619,9 +676,16 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
             </div>
 
             <div className="field">
-              <label>選擇 AI 模型（皆支援看懂截圖）</label>
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span>選擇 AI 模型（僅顯示支援看圖）</span>
+                {modelsLiveSynced && (
+                  <span style={{ fontSize: 11.5, color: '#15803d', fontWeight: 500 }}>
+                    ● 已同步 OpenRouter 即時清單與費率
+                  </span>
+                )}
+              </label>
               {(() => {
-                const matchedPreset = OPENROUTER_MODEL_PRESETS.find((p) => p.id === form.openaiModel);
+                const matchedPreset = modelPresets.find((p) => p.id === form.openaiModel);
                 const isCustom = !matchedPreset;
                 return (
                   <>
@@ -637,14 +701,14 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                       }}
                     >
                       <optgroup label="收費模型（推薦・穩定不排隊）">
-                        {OPENROUTER_MODEL_PRESETS.filter((p) => p.tier === 'paid').map((p) => (
+                        {modelPresets.filter((p) => p.tier === 'paid').map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.label}
                           </option>
                         ))}
                       </optgroup>
                       <optgroup label="免費模型（零成本試用・有頻率限制）">
-                        {OPENROUTER_MODEL_PRESETS.filter((p) => p.tier === 'free').map((p) => (
+                        {modelPresets.filter((p) => p.tier === 'free').map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.label}
                           </option>

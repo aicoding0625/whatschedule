@@ -211,6 +211,17 @@ export const api = {
     request<{ ok: boolean; message: string }>('/api/system/self-update', {
       method: 'POST',
     }),
+  getOpenRouterModels: () =>
+    request<{
+      models: Array<{
+        id: string;
+        name: string;
+        tier: 'paid' | 'free';
+        promptPerMillion: number;
+        completionPerMillion: number;
+      }>;
+      live: boolean;
+    }>('/api/ai/openrouter-models'),
 
   listMessages: () =>
     request<{ messages: ChatMessageLog[] }>('/api/messages?limit=80').then((r) => r.messages),
