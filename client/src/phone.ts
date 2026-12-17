@@ -1,15 +1,15 @@
 export const COUNTRY_CODES = [
-  { code: '852', label: '香港 +852' },
-  { code: '853', label: '澳門 +853' },
-  { code: '886', label: '台灣 +886' },
-  { code: '86', label: '中國內地 +86' },
-  { code: '44', label: '英國 +44' },
-  { code: '1', label: '美國／加拿大 +1' },
-  { code: '61', label: '澳洲 +61' },
-  { code: '65', label: '新加坡 +65' },
-  { code: '60', label: '馬來西亞 +60' },
-  { code: '81', label: '日本 +81' },
-  { code: '', label: '其他（自行輸入國碼）' },
+  { code: '852', label: 'HK +852' },
+  { code: '853', label: 'MO +853' },
+  { code: '886', label: 'TW +886' },
+  { code: '86', label: 'CN +86' },
+  { code: '44', label: 'UK +44' },
+  { code: '1', label: 'US/CA +1' },
+  { code: '61', label: 'AU +61' },
+  { code: '65', label: 'SG +65' },
+  { code: '60', label: 'MY +60' },
+  { code: '81', label: 'JP +81' },
+  { code: '', label: 'Other' },
 ];
 
 /** Combine the selected country code with whatever was typed into digits-only international format */

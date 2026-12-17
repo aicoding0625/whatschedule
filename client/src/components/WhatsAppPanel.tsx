@@ -297,26 +297,30 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
             <form onSubmit={handleRequestPairingCode} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="field" style={{ margin: 0 }}>
                 <label htmlFor="wa-country-code">WhatsApp 登記的手機號碼</label>
-                <select
-                  id="wa-country-code"
-                  value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
-                >
-                  {COUNTRY_CODES.map((c) => (
-                    <option key={c.label} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  aria-label="手機號碼"
-                  type="tel"
-                  inputMode="numeric"
-                  value={phoneInput}
-                  onChange={(e) => setPhoneInput(e.target.value)}
-                  placeholder={countryCode ? '手機號碼' : '國碼 + 手機號碼'}
-                  required
-                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <select
+                    id="wa-country-code"
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    style={{ flex: '0 0 auto', width: 'auto' }}
+                  >
+                    {COUNTRY_CODES.map((c) => (
+                      <option key={c.label} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label="手機號碼"
+                    type="tel"
+                    inputMode="numeric"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder={countryCode ? '手機號碼' : '國碼 + 手機號碼'}
+                    style={{ flex: '1 1 0', minWidth: 0 }}
+                    required
+                  />
+                </div>
                 {fullPhone && <div className="field-hint">將使用 {formatPhone(fullPhone)} 產生配對碼</div>}
               </div>
               <button
