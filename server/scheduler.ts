@@ -188,10 +188,13 @@ export function buildDigestMessage(
       ? `${tLocal.month}/${tLocal.day} ${tLocal.weekday}`
       : `${tLocal.month}/${tLocal.day} ${tLocal.weekday} ～ ${endLocal.month}/${endLocal.day} ${endLocal.weekday}`;
 
+  const isNextWeek = mode === 'next_week' || local.dayOfWeek === 0;
+  const headingTitle = isNextWeek ? '下週行程預告' : '本週行程預告';
+
   let body =
     events.length === 0
-      ? `🌙 晚安！明天至週日（${rangeLabel}）目前沒有安排任何行程。`
-      : `🌙 晚安！明天至週日行程預告（${rangeLabel}，共 ${events.length} 項）：\n\n${formatGroupedByDay(events, tz)}`;
+      ? `🌙 晚安！${isNextWeek ? '下週' : '本週'}（${rangeLabel}）目前沒有安排任何行程。`
+      : `🌙 晚安！${headingTitle}（${rangeLabel}，共 ${events.length} 項）：\n\n${formatGroupedByDay(events, tz)}`;
 
   if (openTodos.length > 0) {
     const todoText = openTodos
