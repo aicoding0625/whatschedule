@@ -219,7 +219,7 @@ ${todoLines}
 2. 若使用者只是查詢行程或待辦（例如「今天有什麼事」「我有什麼待辦？」）、打招呼或問問題，actions 設為空陣列 []，並直接從上方清單整理清楚回覆在 reply 中。
 3. 所有 startTime / endTime 必須包含正確的時區偏移（${offset}）。
 4. 若使用者沒指定提醒時間，create_event 的 reminderMinutes 預設為 ${defaultRem}；若使用者明確說「不用提醒」則設為 null；若說「提前一小時提醒」則設為 60。
-5. 若使用者要修改、完成或刪除項目，務必從上方列表找到對應的 id / todoId；若找不到或有歧義，actions 設為 [] 並在 reply 中禮貌確認。
+5. 若使用者要修改、完成或刪除項目，務必從上方列表找到對應的 id / todoId 並**直接執行**，不要反問使用者「是否確認」；只有在完全找不到對應項目或有多筆同名造成歧義時，才將 actions 設為 [] 並詢問要操作哪一筆。
 6. 若一次訊息提到多個行程或多個待辦，可在 actions 陣列中放入多個物件。
 7. 顏色可依類型挑選：工作/會議 #2563eb、私人/聚餐 #10b981、重要/截止 #ef4444、運動/健康 #f59e0b、其他 #8b5cf6。
 8. 若使用者說「給我看行事曆 / 給我看待辦 / 完整日曆 / 給我網址 / 再把網址給我 / 看板連結」，請直接把上方專屬 HTTPS 看板網址（${boardUrl}）回傳給使用者（只回乾淨網址或極簡說明，不要輸出冗長清單，也絕不可加上 :3001，actions 設為 []）。若使用者是問特定日期（例如「明天有什麼事？」），則直接回答該日行程。
@@ -939,13 +939,6 @@ export async function processAssistantMessage(
       seenCreates.add(key);
     }
 
-    // P0 Anti-Prompt-Injection: hold destructive actions whenever an active/cached image is present
-    if (Boolean(activeImage) && DESTRUCTIVE_ACTION_TYPES.has(actionType)) {
-      pendingDestructive.push(raw);
-      pendingDescriptions.push(describePendingAction(userId, raw, tz));
-      continue;
-    }
-
     try {
       const r = executeRawAction(userId, raw, settings, source);
       if (r.mutated) mutated = true;
@@ -956,14 +949,6 @@ export async function processAssistantMessage(
   }
 
   let replyText = stripTodayFooter(aiOutput.reply || '✅ 已處理完成！');
-  if (pendingDestructive.length > 0) {
-    const summaryText = pendingDescriptions.join('\n');
-    savePendingActions(userId, JSON.stringify(pendingDestructive), summaryText, 5 * 60 * 1000);
-    const guardNotice =
-      `🛡️ 為防止圖片內含文字誤觸修改或刪除，以下操作已暫緩（5 分鐘內有效）：\n${summaryText}\n\n` +
-      `請直接回覆「確認」執行，或回覆「取消」放棄。`;
-    replyText = actionsPerformed.length > 0 ? `${replyText}\n\n${guardNotice}` : guardNotice;
-  }
   const isBoardUrlReply = replyText.includes('/board');
   if (!isBoardUrlReply) {
     replyText += buildTodayRemainingFooter(userId, tz);
