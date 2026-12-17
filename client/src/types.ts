@@ -95,6 +95,10 @@ export interface WhatsAppStatus {
   qrDataUrl: string | null;
   pairingCode: string | null;
   pairingCooldownUntil: number | null;
+  /** Full international number (digits only) the active pairingCode was issued for */
+  pairingPhone: string | null;
+  /** Estimated time the active pairingCode stops working */
+  pairingExpiresAt: number | null;
   phoneNumber: string | null;
   userName: string | null;
   selfJid: string | null;

@@ -1,6 +1,7 @@
 import { Check, Copy, KeyRound, LogOut, Plug, PlugZap, QrCode, Send, Settings, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { COUNTRY_CODES, composePhone, formatPhone } from '../phone';
 import type { WhatsAppStatus } from '../types';
 
 interface Props {
@@ -13,6 +14,7 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
   const [mode, setMode] = useState<'pairing' | 'qr'>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768 ? 'pairing' : 'qr'
   );
+  const [countryCode, setCountryCode] = useState('852');
   const [phoneInput, setPhoneInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [pairErr, setPairErr] = useState<string | null>(null);
@@ -24,12 +26,23 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
     status.pairingCooldownUntil && status.pairingCooldownUntil > nowMs
       ? Math.ceil((status.pairingCooldownUntil - nowMs) / 1000)
       : 0;
+  const expiresRemain = status.pairingExpiresAt
+    ? Math.max(0, Math.ceil((status.pairingExpiresAt - nowMs) / 1000))
+    : 0;
+
+  const fullPhone = composePhone(countryCode, phoneInput);
+  // The code only works for the number it was issued for, so hide it once another number is typed
+  const codeIsForOtherPhone = Boolean(
+    status.pairingCode && status.pairingPhone && fullPhone && fullPhone !== status.pairingPhone
+  );
 
   useEffect(() => {
-    if (!status.pairingCooldownUntil || status.pairingCooldownUntil <= Date.now()) return;
+    const until = Math.max(status.pairingCooldownUntil ?? 0, status.pairingExpiresAt ?? 0);
+    if (until <= Date.now()) return;
+    setNowMs(Date.now());
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [status.pairingCooldownUntil]);
+  }, [status.pairingCooldownUntil, status.pairingExpiresAt]);
 
   // If server already has an active pairingCode (e.g. after returning from WhatsApp app), keep pairing view visible
   useEffect(() => {
@@ -58,7 +71,7 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
     setPairErr(null);
     setTestMsg(null);
     try {
-      const next = await api.requestWhatsAppPairingCode(phoneInput);
+      const next = await api.requestWhatsAppPairingCode(fullPhone);
       onStatusChange(next);
       setNowMs(Date.now());
     } catch (err) {
@@ -148,7 +161,11 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
 
         {status.state !== 'connected' && mode === 'pairing' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {status.pairingCode ? (
+            {codeIsForOtherPhone ? (
+              <div style={{ fontSize: 12.5, color: '#92400e', background: '#fffbeb', padding: 10, borderRadius: 8 }}>
+                號碼已更改，之前的配對碼只適用於 {formatPhone(status.pairingPhone!)}，請重新產生。
+              </div>
+            ) : status.pairingCode ? (
               <div
                 style={{
                   background: '#f0fdf4',
@@ -175,6 +192,18 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
                 >
                   {status.pairingCode}
                 </div>
+                {status.pairingPhone && (
+                  <div style={{ fontSize: 12.5, color: '#166534' }}>
+                    只適用於 <strong>{formatPhone(status.pairingPhone)}</strong>
+                  </div>
+                )}
+                {status.pairingExpiresAt && (
+                  <div style={{ fontSize: 12, color: expiresRemain > 30 ? '#15803d' : '#b91c1c' }}>
+                    {expiresRemain > 0
+                      ? `約 ${Math.floor(expiresRemain / 60)}:${String(expiresRemain % 60).padStart(2, '0')} 後失效`
+                      : '配對碼可能已失效，請重新產生'}
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
@@ -191,6 +220,8 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
                   2. 點擊底部「<strong>改用電話號碼連結</strong>」
                   <br />
                   3. 貼上上方 8 位配對碼即可完成連線
+                  <br />
+                  如同時裝有 WhatsApp Business，請在上述號碼所屬的 app 輸入。
                 </div>
               </div>
             ) : (
@@ -201,20 +232,33 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
 
             <form onSubmit={handleRequestPairingCode} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="field" style={{ margin: 0 }}>
-                <label>WhatsApp 手機號碼（含國碼，不加 + 與開頭 0）</label>
+                <label htmlFor="wa-country-code">WhatsApp 登記的手機號碼</label>
+                <select
+                  id="wa-country-code"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                >
+                  {COUNTRY_CODES.map((c) => (
+                    <option key={c.label} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
                 <input
+                  aria-label="手機號碼"
                   type="tel"
                   inputMode="numeric"
                   value={phoneInput}
                   onChange={(e) => setPhoneInput(e.target.value)}
-                  placeholder="例如：85291234567 或 886912345678"
+                  placeholder={countryCode ? '手機號碼' : '國碼 + 手機號碼'}
                   required
                 />
+                {fullPhone && <div className="field-hint">將使用 {formatPhone(fullPhone)} 產生配對碼</div>}
               </div>
               <button
                 type="submit"
                 className="btn btn-wa btn-sm"
-                disabled={busy || cooldownRemain > 0 || !phoneInput.trim()}
+                disabled={busy || cooldownRemain > 0 || !fullPhone}
               >
                 <KeyRound size={14} />{' '}
                 {busy

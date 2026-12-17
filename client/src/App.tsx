@@ -25,6 +25,8 @@ const INITIAL_WA_STATUS: WhatsAppStatus = {
   qrDataUrl: null,
   pairingCode: null,
   pairingCooldownUntil: null,
+  pairingPhone: null,
+  pairingExpiresAt: null,
   phoneNumber: null,
   userName: null,
   selfJid: null,

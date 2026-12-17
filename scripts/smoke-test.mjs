@@ -592,7 +592,7 @@ import {
   closeDatabase,
 } from './dist/server/db.js';
 import { processAssistantMessage } from './dist/server/ai.js';
-import { WhatsAppPool, WhatsAppSession } from './dist/server/whatsapp.js';
+import { WhatsAppPool, WhatsAppSession, normalizePairingPhone } from './dist/server/whatsapp.js';
 
 const assert = (cond, msg) => {
   if (!cond) throw new Error('UNIT ASSERTION FAILED: ' + msg);
@@ -704,6 +704,27 @@ assert(
 );
 const qr1 = st1.qrDataUrl;
 
+assert(
+  st1.pairingPhone === '85291234567' && st1.pairingExpiresAt > Date.now(),
+  'Fake-socket pairing: status carries the number and expiry of the code'
+);
+const rejectsPhone = (p) => {
+  try {
+    normalizePairingPhone(p);
+    return false;
+  } catch {
+    return true;
+  }
+};
+assert(
+  ['64113232', '912345678', '7123456789', '4407123456789', '8526411323'].every(rejectsPhone),
+  'Pairing phone: rejects missing country code, trunk 0 and wrong length'
+);
+assert(
+  ['85264113232', '886912345678', '447123456789', '+1 (415) 555-0100', '4915123456789'].every((p) => !rejectsPhone(p)),
+  'Pairing phone: accepts valid international numbers'
+);
+
 // Emit a second QR rotation and verify pairingCode is preserved
 fakeEv.emit('connection.update', { qr: 'fake-qr-rotated-2' });
 await new Promise((r) => setTimeout(r, 80));
@@ -724,6 +745,31 @@ assert(
   st3.pairingCode === null && st3.state === 'connecting',
   'Fake-socket pairing: socket close invalidates active pairingCode'
 );
+
+// A timed-out socket leaves a readable notice, and disconnect() drops a live code
+const expiring = new WhatsAppSession(user.id, pool, { socketFactory: fakeSocketFactory, skipVersionFetch: true });
+await expiring.requestPairingCode('85291234567');
+const oldEv = fakeEv;
+oldEv.emit('connection.update', {
+  connection: 'close',
+  lastDisconnect: { error: Object.assign(new Error('QR refs attempts ended'), { output: { statusCode: 408 } }) },
+});
+assert(
+  (expiring.getStatus().lastError || '').includes('配對碼已失效'),
+  'Fake-socket pairing: expired code shows a readable notice'
+);
+await expiring.disconnect();
+
+const replaced = new WhatsAppSession(user.id, pool, { socketFactory: fakeSocketFactory, skipVersionFetch: true });
+await replaced.requestPairingCode('85291234567');
+const staleEv = fakeEv;
+await replaced.disconnect();
+assert(replaced.getStatus().pairingCode === null, 'Fake-socket pairing: disconnect clears the code');
+await replaced.connect();
+await new Promise((r) => setTimeout(r, 80));
+staleEv.emit('connection.update', { connection: 'close', lastDisconnect: { error: undefined } });
+assert(replaced.getStatus().state === 'qr', 'Fake-socket pairing: late close of a replaced socket is ignored');
+await replaced.disconnect();
 
 await session.disconnect();
 closeDatabase();

@@ -71,6 +71,38 @@ export class PairingError extends Error {
   }
 }
 
+// WhatsApp keeps an unpaired socket open for one 60s QR plus roughly five 20s rotations; the code dies with it
+const PAIRING_SOCKET_LIFETIME_MS = 160_000;
+const PAIRING_EXPIRED_MESSAGE = '配對碼已失效，請重新產生後盡快輸入。';
+
+/** Fields describing the active pairing code; always cleared together */
+const NO_PAIRING_CODE = { pairingCode: null, pairingPhone: null, pairingExpiresAt: null } as const;
+
+/** Allowed national-number lengths for common country codes, used to catch a missing country code */
+const NATIONAL_LENGTHS: Record<string, number[]> = {
+  '1': [10],
+  '7': [10],
+  '44': [9, 10],
+  '60': [8, 9, 10],
+  '61': [9],
+  '65': [8],
+  '81': [9, 10],
+  '86': [9, 10, 11],
+  '91': [10],
+  '852': [8],
+  '853': [8],
+  '886': [8, 9],
+};
+
+function maskPhone(phone: string): string {
+  return `***${phone.slice(-4)}`;
+}
+
+/** Keep long digit runs (phone numbers, JIDs) out of the logs */
+function redactDigits(text: string): string {
+  return text.replace(/\d{7,}/g, (d) => maskPhone(d));
+}
+
 export function normalizePairingPhone(raw: string): string {
   const cleaned = raw.replace(/[\s\-()+]/g, '');
   if (!/^\d+$/.test(cleaned)) {
@@ -82,8 +114,21 @@ export function normalizePairingPhone(raw: string): string {
       400
     );
   }
-  if (cleaned.length < 8 || cleaned.length > 15) {
-    throw new PairingError('手機號碼長度不正確（含國碼需 8～15 碼）', 400);
+  if (cleaned.length === 8) {
+    throw new PairingError('號碼似乎漏了國碼，請選擇國碼或在前面加上（例如香港 64xxxxxx 請填 85264xxxxxx）', 400);
+  }
+  if (cleaned.length < 9 || cleaned.length > 15) {
+    throw new PairingError('手機號碼長度不正確（含國碼需 9～15 碼）', 400);
+  }
+  const countryCode = Object.keys(NATIONAL_LENGTHS).find((cc) => cleaned.startsWith(cc));
+  if (countryCode) {
+    const national = cleaned.slice(countryCode.length);
+    if (national.startsWith('0')) {
+      throw new PairingError(`請去掉國碼 +${countryCode} 後面的 0`, 400);
+    }
+    if (!NATIONAL_LENGTHS[countryCode].includes(national.length)) {
+      throw new PairingError(`+${countryCode} 的號碼長度不正確，請檢查國碼和號碼是否有漏`, 400);
+    }
   }
   return cleaned;
 }
@@ -96,6 +141,8 @@ export class WhatsAppSession {
   private readonly skipVersionFetch: boolean;
   private sock: WASocket | null = null;
   private socketOpenedAt = 0;
+  private firstQrAt = 0;
+  private pairingIssuedAt = 0;
   private pairingInFlight = false;
   private qrWaiters: Array<() => void> = [];
   private reconnectTimer: NodeJS.Timeout | null = null;
@@ -105,7 +152,7 @@ export class WhatsAppSession {
   private status: WhatsAppStatus = {
     state: 'disconnected',
     qrDataUrl: null,
-    pairingCode: null,
+    ...NO_PAIRING_CODE,
     pairingCooldownUntil: null,
     phoneNumber: null,
     userName: null,
@@ -171,7 +218,7 @@ export class WhatsAppSession {
     }
 
     fs.mkdirSync(this.authDir, { recursive: true });
-    this.setStatus({ state: 'connecting', qrDataUrl: null, pairingCode: null, lastError: null });
+    this.setStatus({ state: 'connecting', qrDataUrl: null, ...NO_PAIRING_CODE, lastError: this.keptNotice() });
 
     try {
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
@@ -196,17 +243,35 @@ export class WhatsAppSession {
 
       this.sock = sock;
       this.socketOpenedAt = Date.now();
+      this.firstQrAt = 0;
 
       sock.ev.on('creds.update', saveCreds);
 
+      let codeAcceptedLogged = false;
+      sock.ev.on('creds.update', (creds) => {
+        // Baileys sets registered once the phone has accepted the code and the key exchange went through
+        if (creds.registered && this.status.pairingCode && !codeAcceptedLogged) {
+          codeAcceptedLogged = true;
+          console.log(`[WhatsApp:${this.userId}] pairing code accepted by phone after ${this.pairingAgeSec()}s`);
+        }
+      });
+
       sock.ev.on('connection.update', async (update) => {
+        // A replaced socket can report its close late; it must not touch the new socket's status
+        if (this.sock !== sock) return;
         const { connection, lastDisconnect, qr } = update;
 
+        if (update.isNewLogin) {
+          console.log(`[WhatsApp:${this.userId}] device linked`);
+        }
+
         if (qr) {
+          if (!this.firstQrAt) this.firstQrAt = Date.now();
           try {
             const qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
+            if (this.sock !== sock) return;
             // Preserve active pairingCode on subsequent QR rotations
-            this.setStatus({ state: 'qr', qrDataUrl, lastError: null });
+            this.setStatus({ state: 'qr', qrDataUrl, lastError: this.keptNotice() });
             const waiters = this.qrWaiters.splice(0);
             for (const w of waiters) w();
           } catch (err) {
@@ -223,7 +288,7 @@ export class WhatsAppSession {
           this.setStatus({
             state: 'connected',
             qrDataUrl: null,
-            pairingCode: null,
+            ...NO_PAIRING_CODE,
             pairingCooldownUntil: null,
             phoneNumber,
             userName: sock.user?.name || null,
@@ -238,18 +303,23 @@ export class WhatsAppSession {
           const isLoggedOut = statusCode === DisconnectReason.loggedOut;
           const isReplaced = statusCode === DisconnectReason.connectionReplaced;
           const errMessage = lastDisconnect?.error?.message || null;
+          const codeExpired =
+            Boolean(this.status.pairingCode) && statusCode === DisconnectReason.timedOut;
 
-          if (this.sock === sock) {
-            this.sock = null;
-            this.socketOpenedAt = 0;
-          }
+          console.warn(
+            `[WhatsApp:${this.userId}] connection closed: code=${statusCode ?? 'none'} reason="${redactDigits(errMessage || '')}"` +
+              (this.status.pairingCode ? ` pairingCodeAge=${this.pairingAgeSec()}s` : '')
+          );
+
+          this.sock = null;
+          this.socketOpenedAt = 0;
 
           if (isLoggedOut) {
             fs.rmSync(this.authDir, { recursive: true, force: true });
             this.setStatus({
               state: 'disconnected',
               qrDataUrl: null,
-              pairingCode: null,
+              ...NO_PAIRING_CODE,
               phoneNumber: null,
               userName: null,
               selfJid: null,
@@ -263,7 +333,7 @@ export class WhatsAppSession {
             this.setStatus({
               state: 'disconnected',
               qrDataUrl: null,
-              pairingCode: null,
+              ...NO_PAIRING_CODE,
               lastError:
                 '此 WhatsApp 連線已被另一個實例或裝置取代，已停止自動重連以防互踢。請確認沒有重複運行中的實例後，再手動點擊「連結 WhatsApp」。',
             });
@@ -274,7 +344,7 @@ export class WhatsAppSession {
             this.setStatus({
               state: 'disconnected',
               qrDataUrl: null,
-              pairingCode: null,
+              ...NO_PAIRING_CODE,
               lastError: null,
             });
             return;
@@ -286,8 +356,8 @@ export class WhatsAppSession {
           this.setStatus({
             state: 'connecting',
             qrDataUrl: null,
-            pairingCode: null,
-            lastError: errMessage,
+            ...NO_PAIRING_CODE,
+            lastError: codeExpired ? PAIRING_EXPIRED_MESSAGE : errMessage,
           });
           this.reconnectTimer = setTimeout(() => {
             this.connect().catch((e) =>
@@ -309,8 +379,17 @@ export class WhatsAppSession {
       const errMsg = err instanceof Error ? err.message : String(err);
       console.error(`[WhatsApp:${this.userId}] connect error:`, err);
       this.sock = null;
-      this.setStatus({ state: 'disconnected', qrDataUrl: null, lastError: errMsg });
+      this.setStatus({ state: 'disconnected', qrDataUrl: null, ...NO_PAIRING_CODE, lastError: errMsg });
     }
+  }
+
+  /** The expiry notice has to survive the automatic reconnect that follows it */
+  private keptNotice(): string | null {
+    return this.status.lastError === PAIRING_EXPIRED_MESSAGE ? PAIRING_EXPIRED_MESSAGE : null;
+  }
+
+  private pairingAgeSec(): number {
+    return Math.round((Date.now() - this.pairingIssuedAt) / 1000);
   }
 
   async requestPairingCode(rawPhone: string): Promise<WhatsAppStatus> {
@@ -329,6 +408,7 @@ export class WhatsAppSession {
     }
 
     this.pairingInFlight = true;
+    console.log(`[WhatsApp:${this.userId}] pairing code requested for ${maskPhone(phone)}`);
     try {
       // If an unlinked socket has been open > 15s, close it first so we get a fresh pairing window without duplicate sockets
       if (this.sock && Date.now() - this.socketOpenedAt > 15_000) {
@@ -360,6 +440,7 @@ export class WhatsAppSession {
       }
 
       const rawCode = await this.sock.requestPairingCode(phone);
+      this.pairingIssuedAt = Date.now();
       const formatted =
         rawCode && rawCode.length === 8
           ? `${rawCode.slice(0, 4)}-${rawCode.slice(4)}`
@@ -367,11 +448,18 @@ export class WhatsAppSession {
 
       this.setStatus({
         pairingCode: formatted || null,
+        pairingPhone: phone,
+        pairingExpiresAt: (this.firstQrAt || this.pairingIssuedAt) + PAIRING_SOCKET_LIFETIME_MS,
         pairingCooldownUntil: Date.now() + 60_000,
         lastError: null,
       });
+      console.log(`[WhatsApp:${this.userId}] pairing code issued for ${maskPhone(phone)}`);
 
       return this.getStatus();
+    } catch (err) {
+      const reason = redactDigits(err instanceof Error ? err.message : String(err));
+      console.warn(`[WhatsApp:${this.userId}] pairing code request failed for ${maskPhone(phone)}: ${reason}`);
+      throw err;
     } finally {
       this.pairingInFlight = false;
     }
@@ -391,7 +479,7 @@ export class WhatsAppSession {
       }
       this.sock = null;
     }
-    this.setStatus({ state: 'disconnected', qrDataUrl: null, lastError: null });
+    this.setStatus({ state: 'disconnected', qrDataUrl: null, ...NO_PAIRING_CODE, lastError: null });
   }
 
   async logout(): Promise<void> {
@@ -416,6 +504,7 @@ export class WhatsAppSession {
     this.setStatus({
       state: 'disconnected',
       qrDataUrl: null,
+      ...NO_PAIRING_CODE,
       phoneNumber: null,
       userName: null,
       selfJid: null,
