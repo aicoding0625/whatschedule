@@ -1,0 +1,9 @@
+name = "whatschedule-portal"
+compatibility_date = "2025-12-01"
+
+[assets]
+directory = "./portal"
+
+[[routes]]
+pattern = "whatschedule.aicoding0625.com/*"
+zone_name = "aicoding0625.com"
