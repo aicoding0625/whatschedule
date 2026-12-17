@@ -584,8 +584,10 @@ import { EventEmitter } from 'node:events';
 import {
   createEvent,
   createUser,
+  deleteEvent,
   getEventById,
   getPendingActions,
+  pushUndoBatch,
   savePendingActions,
   closeDatabase,
 } from './dist/server/db.js';
@@ -657,6 +659,22 @@ const rAfterInvalid = await processAssistantMessage(user.id, '確認', 'whatsapp
 assert(
   rAfterInvalid.mutated === false && Boolean(getEventById(user.id, evInvalidate.id)),
   'Pending action: later "確認" after invalidation does not execute old deletion'
+);
+
+// --- Undo snapshot & "回退" restore test ---
+const evUndo = createEvent(user.id, {
+  title: 'Event For Undo Restore',
+  startTime: '2026-12-23T15:00:00+08:00',
+  endTime: '2026-12-23T16:00:00+08:00',
+});
+pushUndoBatch(user.id, JSON.stringify([{ kind: 'event', op: 'delete', before: evUndo }]));
+deleteEvent(user.id, evUndo.id);
+assert(!getEventById(user.id, evUndo.id), 'Undo test: event deleted before rollback');
+const rUndo = await processAssistantMessage(user.id, '回退', 'whatsapp');
+const restoredEv = getEventById(user.id, evUndo.id);
+assert(
+  rUndo.mutated === true && Boolean(restoredEv) && restoredEv.title === 'Event For Undo Restore',
+  'Undo test: replying "回退" restores deleted event from saved snapshot'
 );
 
 // --- Fake-socket WhatsApp pairing code lifecycle tests ---

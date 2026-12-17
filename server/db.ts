@@ -124,6 +124,15 @@ function ensureMultiUserSchema() {
       value TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS undo_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      snapshot_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_undo_history_user_id ON undo_history(user_id, id DESC);
+
     CREATE TABLE IF NOT EXISTS pending_actions (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       actions_json TEXT NOT NULL,
@@ -513,6 +522,77 @@ export function hasSentMessageId(msgId: string): boolean {
 
 export async function backupDatabase(destPath: string): Promise<void> {
   await db.backup(destPath);
+}
+
+export function restoreEventSnapshot(userId: string, ev: CalendarEvent): CalendarEvent {
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT OR REPLACE INTO events (
+       id, user_id, title, description, location, start_time, end_time, all_day,
+       color, reminder_minutes, reminder_sent, source, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    ev.id,
+    userId,
+    ev.title,
+    ev.description || '',
+    ev.location || '',
+    ev.startTime,
+    ev.endTime,
+    ev.allDay ? 1 : 0,
+    ev.color || '#2563eb',
+    ev.reminderMinutes ?? null,
+    ev.reminderSent ? 1 : 0,
+    ev.source || 'web',
+    ev.createdAt || now,
+    now
+  );
+  return getEventById(userId, ev.id) || ev;
+}
+
+export function restoreTodoSnapshot(userId: string, todo: TodoItem): TodoItem {
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT OR REPLACE INTO todos (
+       id, user_id, title, notes, priority, due_date, completed, source, created_at, updated_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    todo.id,
+    userId,
+    todo.title,
+    todo.notes || '',
+    todo.priority || 'normal',
+    todo.dueDate ?? null,
+    todo.completed ? 1 : 0,
+    todo.source || 'web',
+    todo.createdAt || now,
+    now
+  );
+  return getTodoById(userId, todo.id) || todo;
+}
+
+export function pushUndoBatch(userId: string, snapshotJson: string): void {
+  db.prepare(
+    `INSERT INTO undo_history (user_id, snapshot_json, created_at) VALUES (?, ?, ?)`
+  ).run(userId, snapshotJson, Date.now());
+  // Keep only the latest 15 undo batches per user
+  db.prepare(
+    `DELETE FROM undo_history
+     WHERE user_id = ? AND id NOT IN (
+       SELECT id FROM undo_history WHERE user_id = ? ORDER BY id DESC LIMIT 15
+     )`
+  ).run(userId, userId);
+}
+
+export function popUndoBatch(userId: string): string | null {
+  const row = db
+    .prepare<unknown[], { id: number; snapshot_json: string }>(
+      `SELECT id, snapshot_json FROM undo_history WHERE user_id = ? ORDER BY id DESC LIMIT 1`
+    )
+    .get(userId);
+  if (!row) return null;
+  db.prepare(`DELETE FROM undo_history WHERE id = ?`).run(row.id);
+  return row.snapshot_json;
 }
 
 export function closeDatabase(): void {

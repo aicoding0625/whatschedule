@@ -9,9 +9,14 @@ import {
   getPendingActions,
   getRawSettingValue,
   getSettings,
+  getTodoById,
   listEvents,
   listRecentMessages,
   listTodos,
+  popUndoBatch,
+  pushUndoBatch,
+  restoreEventSnapshot,
+  restoreTodoSnapshot,
   savePendingActions,
   updateEvent,
   updateTodo,
@@ -562,12 +567,16 @@ const DESTRUCTIVE_ACTION_TYPES = new Set([
   'complete_todo',
 ]);
 
+type UndoItem =
+  | { kind: 'event'; op: 'update' | 'delete'; before: CalendarEvent }
+  | { kind: 'todo'; op: 'update' | 'delete'; before: TodoItem };
+
 function executeRawAction(
   userId: string,
   raw: RawAIAction,
   settings: AppSettings,
   source: 'whatsapp' | 'simulator'
-): { mutated: boolean; actionTag: string | null } {
+): { mutated: boolean; actionTag: string | null; undoItem?: UndoItem } {
   const actionType = (raw.type || raw.action || '').toLowerCase();
   const title = raw.title || raw.summary;
   const startTime = raw.startTime || raw.start_time;
@@ -596,6 +605,7 @@ function executeRawAction(
   }
 
   if ((actionType === 'update_event' || actionType === 'update') && eventId) {
+    const before = getEventById(userId, eventId);
     const updated = updateEvent(userId, eventId, {
       title,
       description: raw.description,
@@ -608,7 +618,11 @@ function executeRawAction(
     });
     if (updated) {
       pushEventToICloud(userId, updated).catch(() => {});
-      return { mutated: true, actionTag: `update_event:${updated.id}` };
+      return {
+        mutated: true,
+        actionTag: `update_event:${updated.id}`,
+        ...(before ? { undoItem: { kind: 'event', op: 'update', before } } : {}),
+      };
     }
     return { mutated: false, actionTag: null };
   }
@@ -620,7 +634,11 @@ function executeRawAction(
       if (existing) {
         deleteEventFromICloud(userId, existing).catch(() => {});
       }
-      return { mutated: true, actionTag: `delete_event:${eventId}` };
+      return {
+        mutated: true,
+        actionTag: `delete_event:${eventId}`,
+        ...(existing ? { undoItem: { kind: 'event', op: 'delete', before: existing } } : {}),
+      };
     }
     return { mutated: false, actionTag: null };
   }
@@ -638,14 +656,20 @@ function executeRawAction(
   }
 
   if (actionType === 'complete_todo' && todoId) {
+    const before = getTodoById(userId, todoId);
     const updated = updateTodo(userId, todoId, { completed: true });
     if (updated) {
-      return { mutated: true, actionTag: `complete_todo:${updated.id}` };
+      return {
+        mutated: true,
+        actionTag: `complete_todo:${updated.id}`,
+        ...(before ? { undoItem: { kind: 'todo', op: 'update', before } } : {}),
+      };
     }
     return { mutated: false, actionTag: null };
   }
 
   if (actionType === 'update_todo' && todoId) {
+    const before = getTodoById(userId, todoId);
     const rawDue = raw.dueDate !== undefined ? raw.dueDate : raw.due_date;
     const updated = updateTodo(userId, todoId, {
       title,
@@ -655,15 +679,24 @@ function executeRawAction(
       completed: raw.completed,
     });
     if (updated) {
-      return { mutated: true, actionTag: `update_todo:${updated.id}` };
+      return {
+        mutated: true,
+        actionTag: `update_todo:${updated.id}`,
+        ...(before ? { undoItem: { kind: 'todo', op: 'update', before } } : {}),
+      };
     }
     return { mutated: false, actionTag: null };
   }
 
   if (actionType === 'delete_todo' && todoId) {
+    const before = getTodoById(userId, todoId);
     const ok = deleteTodo(userId, todoId);
     if (ok) {
-      return { mutated: true, actionTag: `delete_todo:${todoId}` };
+      return {
+        mutated: true,
+        actionTag: `delete_todo:${todoId}`,
+        ...(before ? { undoItem: { kind: 'todo', op: 'delete', before } } : {}),
+      };
     }
     return { mutated: false, actionTag: null };
   }
@@ -721,9 +754,51 @@ export async function processAssistantMessage(
   const settings = getSettings(userId);
   const tz = settings.timezone || 'Asia/Hong_Kong';
 
-  // Programmatic WhatsApp self-update & version check commands (0 AI tokens)
+  // Programmatic WhatsApp undo & self-update commands (0 AI tokens)
   if (!image) {
     const cmd = userText.trim();
+    if (/^(回退|復原|還原|撤銷|撤回|復原剛剛|回退剛剛|undo)$/i.test(cmd)) {
+      const rawBatch = popUndoBatch(userId);
+      if (!rawBatch) {
+        return {
+          reply: `ℹ️ 目前沒有可回退的修改或刪除紀錄。${buildTodayRemainingFooter(userId, tz)}`,
+          mutated: false,
+          actions: [],
+        };
+      }
+      const restoredLines: string[] = [];
+      const restoredTags: string[] = [];
+      try {
+        const items = JSON.parse(rawBatch) as UndoItem[];
+        for (const item of [...items].reverse()) {
+          if (item.kind === 'event') {
+            const restored = restoreEventSnapshot(userId, item.before);
+            pushEventToICloud(userId, restored).catch(() => {});
+            restoredTags.push(`undo_event:${restored.id}`);
+            restoredLines.push(
+              `• 已還原${item.op === 'delete' ? '被刪除的' : '修改前的'}行程「${restored.title}」（${formatDateTimeInTz(restored.startTime, tz)}）`
+            );
+          } else if (item.kind === 'todo') {
+            const restored = restoreTodoSnapshot(userId, item.before);
+            restoredTags.push(`undo_todo:${restored.id}`);
+            restoredLines.push(
+              `• 已還原${item.op === 'delete' ? '被刪除的' : '修改前的'}待辦「${restored.title}」`
+            );
+          }
+        }
+      } catch (err) {
+        console.error('[Undo Restore Error]', err);
+      }
+      return {
+        reply:
+          (restoredLines.length > 0
+            ? `↩️ 已回退上一筆異動：\n${restoredLines.join('\n')}`
+            : '⚠️ 無法還原上一筆紀錄。') + buildTodayRemainingFooter(userId, tz),
+        mutated: restoredLines.length > 0,
+        actions: restoredTags,
+      };
+    }
+
     if (/^(檢查更新|查更新|有更新嗎|檢查版本)$/i.test(cmd)) {
       const upd = await checkUpdateStatus();
       if (!upd.latestCommit) {
@@ -922,6 +997,7 @@ export async function processAssistantMessage(
   const existingEventKeys = new Set(
     events.map((e) => `event:${e.title.trim().toLowerCase()}|${new Date(e.startTime).getTime()}`)
   );
+  const undoItems: UndoItem[] = [];
   for (const raw of rawActions) {
     const actionType = (raw.type || raw.action || '').toLowerCase();
 
@@ -943,12 +1019,17 @@ export async function processAssistantMessage(
       const r = executeRawAction(userId, raw, settings, source);
       if (r.mutated) mutated = true;
       if (r.actionTag) actionsPerformed.push(r.actionTag);
+      if (r.undoItem) undoItems.push(r.undoItem);
     } catch (err) {
       console.error('[AI Action Error]', err);
     }
   }
 
   let replyText = stripTodayFooter(aiOutput.reply || '✅ 已處理完成！');
+  if (undoItems.length > 0) {
+    pushUndoBatch(userId, JSON.stringify(undoItems));
+    replyText += '\n（如需還原剛剛的修改／刪除，直接回覆「回退」即可）';
+  }
   const isBoardUrlReply = replyText.includes('/board');
   if (!isBoardUrlReply) {
     replyText += buildTodayRemainingFooter(userId, tz);
