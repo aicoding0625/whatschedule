@@ -22,7 +22,7 @@ interface Props {
 
 const SECTION_TITLES: Record<SettingsSection, string> = {
   ai: 'AI 助理設定',
-  whatsapp: 'WhatsApp 監聽與群組設定',
+  whatsapp: 'WhatsApp 溝通設定',
   calendar: '行事曆同步設定',
   notify: '每日提醒與手機通知設定',
   account: '其他設定',
@@ -618,19 +618,20 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
             </div>
 
             <div className="field">
-              <label>WhatsApp 監聽範圍</label>
+              <label>與 WhatSchedule 溝通方式</label>
               <select
-                value={form.waListenMode}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    waListenMode: e.target.value as 'self' | 'whitelist' | 'whitelist_only',
-                  })
-                }
+                value={form.waListenMode === 'self' ? 'self' : 'whitelist_only'}
+                onChange={(e) => {
+                  const nextMode = e.target.value as 'self' | 'whitelist_only';
+                  setForm((prev) => ({
+                    ...prev,
+                    waListenMode: nextMode,
+                    ...(nextMode === 'self' ? { waNotifyJid: '', waAllowedJids: '' } : {}),
+                  }));
+                }}
               >
-                <option value="self">僅限「傳訊息給自己」</option>
-                <option value="whitelist_only">僅限專屬群組（不監聽自己）</option>
-                <option value="whitelist">自己對話 + 專屬群組</option>
+                <option value="self">傳訊息給自己</option>
+                <option value="whitelist_only">指定群組</option>
               </select>
             </div>
 
