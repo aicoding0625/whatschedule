@@ -843,8 +843,9 @@ export async function processAssistantMessage(
 
   if (!hasKey) {
     if (image) {
+      const settingsUrl = resolveCanonicalBaseUrl(userId);
       return {
-        reply: '⚙️ 尚未設定支援看圖的 AI API Key，請先在網頁「設定」中填入 API Key。',
+        reply: `⚙️ 尚未設定 AI API Key，請先進入設定頁填入 OpenRouter 金鑰並選擇模型：\n${settingsUrl}`,
         mutated: false,
         actions: [],
       };
@@ -896,12 +897,11 @@ export async function processAssistantMessage(
         : await callGemini(settings, systemPrompt, history, effectiveText, activeImage);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    const visionHint =
-      activeImage && /image|vision|multimodal|content|400|404/i.test(message)
-        ? '\n💡 提示：你目前選用的模型可能不支援看圖，請在設定改用 OpenRouter 支援視覺的模型（例如 qwen/qwen3-vl-235b-a22b-instruct）。'
-        : '';
+    const settingsUrl = resolveCanonicalBaseUrl(userId);
     return {
-      reply: `⚠️ AI 服務暫時發生錯誤，請檢查 API Key 或模型設定。\n(${message.slice(0, 180)})${visionHint}`,
+      reply:
+        `⚠️ 目前使用的 AI 模型暫時無法正常回覆（${message.slice(0, 120)}）。\n\n` +
+        `👉 請進入設定頁切換其他 AI 模型，或檢查 API Key／額度：\n${settingsUrl}`,
       mutated: false,
       actions: [],
     };
