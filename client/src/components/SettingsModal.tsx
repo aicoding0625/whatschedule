@@ -869,12 +869,12 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 }}
               >
                 <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                  💡 推薦用法：建立「只有自己的專屬群組」（可設專屬鈴聲）
+                  💡 推薦用法：建立「只有自己的專屬群組」（與筆記分開、方便置頂）
                 </div>
                 <div>1. 在 WhatsApp 建立新群組，先隨便加一位親友，將群組命名為「<strong>行事曆助理</strong>」。</div>
                 <div>2. 建好後把剛剛加入的親友<strong>移出群組</strong>，群組就只剩你一個人。</div>
                 <div>3. 回到這裡按「<strong>讀取我的 WhatsApp 群組</strong>」點選該群組並儲存設定。</div>
-                <div>4. 在 WhatsApp 打開該群組資訊頁即可自訂專屬通知鈴聲，也不會跟「傳訊息給自己」混在一起！</div>
+                <div>4. 可將此群組置頂並換上專屬頭像，讓行程對話與「傳訊息給自己」完全分開！（如需手機鎖屏通知，請在「每日提醒與手機通知」開啟 PWA 推播。）</div>
               </div>
             </div>
               </>
