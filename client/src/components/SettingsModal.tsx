@@ -777,8 +777,9 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
               </select>
             </div>
 
+            {form.waListenMode !== 'self' && (
             <div className="field">
-              <label>專屬助理群組 JID（選填，留空＝傳訊息給自己）</label>
+              <label>專屬群組 JID</label>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <input
                   type="text"
@@ -788,7 +789,7 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                     const v = e.target.value;
                     setForm((prev) => ({ ...prev, waNotifyJid: v, waAllowedJids: v }));
                   }}
-                  placeholder="留空＝自己，或按下方按鈕挑選群組"
+                  placeholder="按下方按鈕挑選群組"
                 />
                 <button
                   type="button"
@@ -859,14 +860,14 @@ export function SettingsModal({ settings, section, onClose, onSave }: Props) {
                 }}
               >
                 <div style={{ fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                  💡 推薦用法：建立「只有自己的專屬群組」（與筆記分開、方便置頂）
+                  💡 如何建立一人專屬群組
                 </div>
-                <div>1. 在 WhatsApp 建立新群組，先隨便加一位親友，將群組命名為「<strong>行事曆助理</strong>」。</div>
-                <div>2. 建好後把剛剛加入的親友<strong>移出群組</strong>，群組就只剩你一個人。</div>
-                <div>3. 回到這裡按「<strong>讀取我的 WhatsApp 群組</strong>」點選該群組並儲存設定。</div>
-                <div>4. 可將此群組置頂並換上專屬頭像，讓行程對話與「傳訊息給自己」完全分開！（如需手機鎖屏通知，請在「每日提醒與手機通知」開啟 PWA 推播。）</div>
+                <div>1. 在 WhatsApp 建群組（先隨便加 1 位親友），命名如「<strong>行事曆助理</strong>」。</div>
+                <div>2. 建好後將該親友<strong>移出群組</strong>，即成為只有自己的聊天室。</div>
+                <div>3. 按上方「<strong>讀取我的 WhatsApp 群組</strong>」選取並儲存即可。</div>
               </div>
             </div>
+            )}
               </>
             )}
 
