@@ -77,12 +77,7 @@ export function AuthScreen({ onAuthed }: Props) {
         setError('兩次輸入的新密碼不一致');
         return;
       }
-      if (mode === 'register' && password !== confirmPassword) {
-      setError('兩次輸入的密碼不一致');
-      return;
-    }
-
-    setLoading(true);
+      setLoading(true);
       try {
         const user = await api.resetPasswordWithOtp({
           username: singleOwnerMode ? '' : username.trim(),
