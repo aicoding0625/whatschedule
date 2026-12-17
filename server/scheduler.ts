@@ -128,7 +128,7 @@ function formatTodoDigestLine(
       dueSuffix = `（限期 ${t.dueDate}）`;
     }
   }
-  return `${t.priority === 'high' ? '🔴' : '⬜'} ${t.title}${dueSuffix}`;
+  return `• ${t.priority === 'high' ? '🔴 ' : ''}${t.title}${dueSuffix}`;
 }
 
 export function buildDigestMessage(
