@@ -99,28 +99,17 @@
 
         <div class="tab-panel" id="panel-docker" role="tabpanel">
           <ol>
-            <li>在主機建立設定檔（請將密碼換成自己的 8 碼以上密碼）：
-              <pre>mkdir -p ~/whatschedule &amp;&amp; cd ~/whatschedule
-cat &lt;&lt;'EOF' &gt; .env
-OWNER_USERNAME=ws
-OWNER_PASSWORD=請換成你自己的8碼以上密碼
-TIMEZONE=Asia/Taipei
-EOF
-chmod 600 .env</pre>
-            </li>
-            <li>啟動官方 Docker 容器（支援 <code>amd64</code> / <code>arm64</code>，資料保存在 <code>./data</code>）：
-              <pre>docker run -d \
+            <li>啟動官方 Docker 容器（支援 <code>amd64</code> / <code>arm64</code>，資料保存在 <code>./data</code>，免設環境變數）：
+              <pre>mkdir -p ~/whatschedule/data &amp;&amp; cd ~/whatschedule
+docker run -d \
   --name whatschedule \
   --restart unless-stopped \
   --stop-timeout 15 \
   -p 127.0.0.1:3001:3001 \
-  --env-file .env \
-  -e SINGLE_OWNER_MODE=true \
-  -e WHATSCHEDULE_DATA_DIR=/app/data \
   -v "$PWD/data:/app/data" \
   ghcr.io/aicoding0625/whatschedule:latest</pre>
             </li>
-            <li>使用 <strong>Cloudflare Tunnel</strong>（免公網 IP、免開防火牆）、<strong>Caddy</strong> 或 <strong>Nginx</strong> 將你的 HTTPS 網址反向代理至 <code>http://127.0.0.1:3001</code> 即可登入使用。</li>
+            <li>使用 <strong>Cloudflare Tunnel</strong>（免公網 IP、免開防火牆）、<strong>Caddy</strong> 或 <strong>Nginx</strong> 將你的 HTTPS 網址反向代理至 <code>http://127.0.0.1:3001</code>，首次開啟直接設定登入密碼即可使用。</li>
           </ol>
           <details class="faq" style="margin-top:14px;">
             <summary>👨‍👩‍👧 親友／家庭自架共用模式（選用・進階）</summary>
@@ -138,8 +127,8 @@ chmod 600 .env</pre>
           <h3>在您專屬的 WhatSchedule 內繼續設定</h3>
         </div>
         <ol>
-          <li>打開剛建好的專屬網址，使用您設定的帳號密碼登入。</li>
-          <li>依畫面卡片完成 <strong>WhatsApp 連線</strong>（支援單支手機 8 碼配對或 QR Code）與 <strong>AI 設定</strong>。</li>
+          <li>打開剛建好的專屬網址，<strong>首次進入設定您的登入密碼</strong>（免記帳號，日後登入也只需輸入密碼）。</li>
+          <li>依畫面卡片完成 <strong>WhatsApp 連線</strong>（支援單支手機 8 碼配對或 QR Code）與 <strong>AI 設定</strong>（下拉選單即時提供免費與平價模型）。</li>
           <li><strong>選填</strong>：綁定 <strong>行事曆同步</strong>（Apple iCloud / Google 日曆）並開啟 <strong>手機鎖屏推播通知</strong>。</li>
         </ol>
       </article>
@@ -151,7 +140,7 @@ chmod 600 .env</pre>
         </div>
         <ul>
           <li>直接傳一句話（例如「明天下午 3 點開會」、「週五前繳電費」）或丟一張機票／訂位截圖，AI 立即幫你記好行程與待辦限期。</li>
-          <li>傳「看行事曆」或「看待辦」，隨時一鍵開啟專屬手機看板。</li>
+          <li>傳「看行事曆」或「看待辦」，隨時一鍵開啟專屬手機看板，並可直接勾選標記待辦完成。</li>
           <li>每日定時自動提醒剩餘行程與 5 日內到期待辦，不錯過任何重要事項。</li>
         </ul>
       </article>
@@ -171,7 +160,7 @@ chmod 600 .env</pre>
         <summary>⚠️ 使用須知與隱私保護</summary>
         <div class="faq-body">
           <ul>
-            <li><strong>WhatsApp 連線</strong>：本助理透過網頁版協議連結你的個人帳號，僅讀取你自己的私人對話、不會主動群發。若遇 WhatsApp 更新導致斷線，至設定頁重新配對即可。</li>
+            <li><strong>WhatsApp 連線</strong>：本助理透過網頁版協議連結你的個人帳號，僅讀取你指定的個人對話或專屬助理群組、不會主動群發。若遇 WhatsApp 更新導致斷線，至設定頁重新配對即可。</li>
             <li><strong>防誤刪保護</strong>：透過圖片截圖觸發的修改或刪除行程操作，系統會先列出明細暫緩執行，待你回覆「確認」後才會異動。</li>
             <li><strong>隱私零留存</strong>：本引導網站不存放任何 Cookie 或使用者資料，所有行程與金鑰皆完全保留在你自己的主機內。</li>
           </ul>
