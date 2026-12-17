@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { processAssistantMessage, resolveCanonicalBaseUrl } from './ai.js';
-import { checkUpdateStatus, registerRestartHandler, triggerSelfUpdate } from './updater.js';
+import { checkUpdateStatus, getCurrentCommit, registerRestartHandler, triggerSelfUpdate } from './updater.js';
 import { getVapidPublicKey, sendWebPushToUser } from './webpush.js';
 import {
   clearSessionCookie,
@@ -1178,6 +1178,19 @@ app.post('/api/google/sync', requireAuth, async (req: AuthedRequest, res) => {
 app.get('/api/whatsapp/status', requireAuth, (req: AuthedRequest, res) => {
   const session = whatsappPool.getSession(req.user!.id);
   res.json({ status: session.getStatus() });
+});
+
+app.get('/api/whatsapp/diagnostics', requireAuth, async (req: AuthedRequest, res) => {
+  const session = whatsappPool.getSession(req.user!.id);
+  let whatsappReachable = false;
+  try {
+    // Any HTTP answer proves the network path works
+    await fetch('https://web.whatsapp.com/', { method: 'HEAD', signal: AbortSignal.timeout(5000) });
+    whatsappReachable = true;
+  } catch {
+    // unreachable or timed out
+  }
+  res.json({ diagnosis: session.getDiagnosis(), whatsappReachable, version: getCurrentCommit() });
 });
 
 app.get('/api/whatsapp/groups', requireAuth, async (req: AuthedRequest, res) => {

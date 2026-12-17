@@ -141,3 +141,11 @@ export interface WhatsAppStatus {
   selfJid: string | null;
   lastError: string | null;
 }
+
+export interface WhatsAppDiagnosis {
+  level: 'ok' | 'info' | 'problem';
+  title: string;
+  advice: string;
+  /** Recent pairing/connection events, oldest first; phone numbers are masked */
+  events: Array<{ at: number; text: string }>;
+}

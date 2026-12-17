@@ -1,14 +1,51 @@
-import { Check, Copy, KeyRound, LogOut, Plug, PlugZap, QrCode, Send, Settings, Smartphone } from 'lucide-react';
+import { Check, Copy, KeyRound, LogOut, Plug, PlugZap, QrCode, Send, Settings, Smartphone, Stethoscope } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { COUNTRY_CODES, composePhone, formatPhone } from '../phone';
-import type { WhatsAppStatus } from '../types';
+import type { WhatsAppDiagnosticsReport, WhatsAppStatus } from '../types';
 
 interface Props {
   status: WhatsAppStatus;
   onStatusChange: (status: WhatsAppStatus) => void;
   onOpenSettings?: () => void;
 }
+
+function reportProblem(report: WhatsAppDiagnosticsReport): { level: string; title: string; advice: string } {
+  if (!report.whatsappReachable && report.diagnosis.level !== 'ok') {
+    return {
+      level: 'problem',
+      title: '伺服器連不到 WhatsApp',
+      advice: '問題在伺服器網絡，不是你的手機或號碼。請稍後再試，或重新啟動部署。',
+    };
+  }
+  return report.diagnosis;
+}
+
+function formatEvents(report: WhatsAppDiagnosticsReport): string[] {
+  return report.diagnosis.events.map(
+    (e) => `${new Date(e.at).toLocaleTimeString('zh-HK', { hour12: false })}  ${e.text}`
+  );
+}
+
+function reportText(report: WhatsAppDiagnosticsReport): string {
+  const { title, advice } = reportProblem(report);
+  return [
+    'WhatSchedule WhatsApp 檢查報告',
+    `時間：${new Date().toLocaleString('zh-HK', { hour12: false })}`,
+    `版本：${report.version?.slice(0, 7) ?? '未知'}`,
+    `伺服器連到 WhatsApp：${report.whatsappReachable ? '正常' : '失敗'}`,
+    `結果：${title}`,
+    `建議：${advice}`,
+    '記錄：',
+    ...formatEvents(report),
+  ].join('\n');
+}
+
+const REPORT_COLORS: Record<string, { color: string; background: string }> = {
+  ok: { color: '#166534', background: '#f0fdf4' },
+  info: { color: '#1e40af', background: '#eff6ff' },
+  problem: { color: '#92400e', background: '#fffbeb' },
+};
 
 export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props) {
   const [mode, setMode] = useState<'pairing' | 'qr'>(() =>
@@ -19,6 +56,9 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
   const [busy, setBusy] = useState(false);
   const [pairErr, setPairErr] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [report, setReport] = useState<WhatsAppDiagnosticsReport | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [copiedReport, setCopiedReport] = useState(false);
   const [testMsg, setTestMsg] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -89,6 +129,30 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
       // ignore
+    }
+  };
+
+  const handleCheck = async () => {
+    setChecking(true);
+    setPairErr(null);
+    setCopiedReport(false);
+    try {
+      setReport(await api.checkWhatsApp());
+    } catch (err) {
+      setPairErr(err instanceof Error ? err.message : '檢查失敗');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const handleCopyReport = async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(reportText(report));
+      setCopiedReport(true);
+      setTimeout(() => setCopiedReport(false), 2000);
+    } catch {
+      setPairErr('無法自動複製，請直接截圖這份報告');
     }
   };
 
@@ -308,7 +372,32 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
           </div>
         )}
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', alignItems: 'center' }}>
+        {report && (
+          <div
+            role="status"
+            style={{ fontSize: 12.5, lineHeight: 1.5, padding: 10, borderRadius: 8, ...REPORT_COLORS[reportProblem(report).level] }}
+          >
+            <strong>{reportProblem(report).title}</strong>
+            <div>{reportProblem(report).advice}</div>
+            {report.diagnosis.events.length > 0 && (
+              <div style={{ marginTop: 8, color: '#475569', maxHeight: 160, overflowY: 'auto' }}>
+                {formatEvents(report).map((line, i) => (
+                  <div key={i}>{line}</div>
+                ))}
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button type="button" className="btn btn-sm" onClick={handleCopyReport}>
+                {copiedReport ? <Check size={14} /> : <Copy size={14} />} {copiedReport ? '已複製' : '複製報告'}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setReport(null)}>
+                關閉
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {onOpenSettings && (
             <button
               type="button"
@@ -319,6 +408,15 @@ export function WhatsAppPanel({ status, onStatusChange, onOpenSettings }: Props)
               <Settings size={14} /> 設定
             </button>
           )}
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ whiteSpace: 'nowrap' }}
+            disabled={checking}
+            onClick={handleCheck}
+          >
+            <Stethoscope size={14} /> {checking ? '檢查中...' : '檢查'}
+          </button>
           {status.state === 'disconnected' ? (
             mode === 'qr' && (
               <button

@@ -20,7 +20,7 @@ import {
   logMessage,
   recordSentMessageId,
 } from './db.js';
-import type { WhatsAppStatus } from './types.js';
+import type { WhatsAppDiagnosis, WhatsAppStatus } from './types.js';
 
 const RAW_DATA_ROOT = process.env.WHATSCHEDULE_DATA_DIR || process.env.WTSCHEDULER_DATA_DIR;
 const DATA_ROOT = RAW_DATA_ROOT
@@ -133,6 +133,35 @@ export function normalizePairingPhone(raw: string): string {
   return cleaned;
 }
 
+/** How far the most recent linking attempt got */
+interface LinkAttempt {
+  phone: string | null;
+  issued: boolean;
+  accepted: boolean;
+  linked: boolean;
+  failure: string | null;
+  closeCode: number | null;
+}
+
+const MAX_EVENTS = 40;
+
+function describeClose(code: number | undefined, message: string): string {
+  switch (code) {
+    case DisconnectReason.timedOut:
+      return '連線逾時或配對時限已過（408）';
+    case DisconnectReason.loggedOut:
+      return 'WhatsApp 拒絕登入或已登出此裝置（401）';
+    case DisconnectReason.forbidden:
+      return 'WhatsApp 拒絕此帳號連線（403）';
+    case DisconnectReason.connectionReplaced:
+      return '連線被另一個實例取代（440）';
+    case DisconnectReason.restartRequired:
+      return 'WhatsApp 要求重新連線（515，配對後屬正常）';
+    default:
+      return `連線中斷（${code ?? '無代碼'}${message ? `：${message}` : ''}）`;
+  }
+}
+
 export class WhatsAppSession {
   readonly userId: string;
   private readonly authDir: string;
@@ -144,6 +173,8 @@ export class WhatsAppSession {
   private firstQrAt = 0;
   private pairingIssuedAt = 0;
   private pairingInFlight = false;
+  private attempt: LinkAttempt | null = null;
+  private events: WhatsAppDiagnosis['events'] = [];
   private qrWaiters: Array<() => void> = [];
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectAttempts = 0;
@@ -183,6 +214,68 @@ export class WhatsAppSession {
   private setStatus(partial: Partial<WhatsAppStatus>) {
     this.status = { ...this.status, ...partial };
     this.pool.emit('status', this.userId, this.getStatus());
+  }
+
+  /** Kept in memory for the in-app check button, since most owners never see the server log */
+  private recordEvent(text: string) {
+    this.events.push({ at: Date.now(), text });
+    if (this.events.length > MAX_EVENTS) this.events.shift();
+  }
+
+  private startAttempt(phone: string | null): LinkAttempt {
+    this.attempt = { phone, issued: false, accepted: false, linked: false, failure: null, closeCode: null };
+    return this.attempt;
+  }
+
+  getDiagnosis(): WhatsAppDiagnosis {
+    const result = (level: WhatsAppDiagnosis['level'], title: string, advice: string): WhatsAppDiagnosis => ({
+      level,
+      title,
+      advice,
+      events: [...this.events],
+    });
+    const a = this.attempt;
+
+    if (this.status.state === 'connected') {
+      return result('ok', 'WhatsApp 已連線，運作正常', '可按「測試」發送一則測試訊息。');
+    }
+    if (a?.linked || a?.accepted) {
+      return a.closeCode === null || a.closeCode === DisconnectReason.restartRequired
+        ? result('info', '手機已接受，正在完成連線', '請等約 30 秒再按一次「檢查」。')
+        : result(
+            'problem',
+            '手機已接受，但之後連線失敗',
+            '請按「登出」清除舊資料，再改用 QR Code 重試一次。仍然失敗請複製報告給協助你的人。'
+          );
+    }
+    if (a?.failure) {
+      return result(
+        'problem',
+        '未能產生配對碼',
+        `原因：${a.failure}。請等幾分鐘再試，或改用 QR Code；短時間內不要連續重試。`
+      );
+    }
+    if (this.status.pairingCode && a?.phone) {
+      return result(
+        'info',
+        `配對碼有效，但未收到手機 ${a.phone} 的有效輸入`,
+        '請在該號碼的 WhatsApp 輸入。如果手機已顯示「無法連結裝置」，請核對號碼和 app（普通版或 Business），或改用 QR Code。'
+      );
+    }
+    if (a?.issued) {
+      return result(
+        'problem',
+        `配對碼已失效，期間沒有收到手機 ${a.phone} 的有效輸入`,
+        '可能是太遲輸入、輸入到另一個 WhatsApp 帳號，或被 WhatsApp 拒絕。請改用 QR Code；也失敗的話，隔幾小時再試。'
+      );
+    }
+    if (a) return result('info', '正在產生配對碼', '請稍候再按一次「檢查」。');
+    if (this.status.state === 'qr') {
+      return result('info', 'QR Code 已準備好，等待手機掃描', '請用手機 WhatsApp 的「已連結的裝置」掃描最新的 QR Code。');
+    }
+    return this.status.lastError
+      ? result('problem', 'WhatsApp 未連線', this.status.lastError)
+      : result('info', '還沒有配對記錄', '請先產生配對碼或 QR Code 試一次，失敗後再按「檢查」。記錄在系統重啟後會清空。');
   }
 
   private rememberSentId(id?: string | null) {
@@ -252,6 +345,8 @@ export class WhatsAppSession {
         // Baileys sets registered once the phone has accepted the code and the key exchange went through
         if (creds.registered && this.status.pairingCode && !codeAcceptedLogged) {
           codeAcceptedLogged = true;
+          if (this.attempt) this.attempt.accepted = true;
+          this.recordEvent('手機已接受配對碼');
           console.log(`[WhatsApp:${this.userId}] pairing code accepted by phone after ${this.pairingAgeSec()}s`);
         }
       });
@@ -262,11 +357,16 @@ export class WhatsAppSession {
         const { connection, lastDisconnect, qr } = update;
 
         if (update.isNewLogin) {
+          (this.attempt ?? this.startAttempt(null)).linked = true;
+          this.recordEvent('裝置連結成功，等待重新連線');
           console.log(`[WhatsApp:${this.userId}] device linked`);
         }
 
         if (qr) {
-          if (!this.firstQrAt) this.firstQrAt = Date.now();
+          if (!this.firstQrAt) {
+            this.firstQrAt = Date.now();
+            this.recordEvent('已連到 WhatsApp，等待配對');
+          }
           try {
             const qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
             if (this.sock !== sock) return;
@@ -285,6 +385,8 @@ export class WhatsAppSession {
           const selfJid = normalizeJid(rawId);
           const phoneNumber = selfJid.split('@')[0] || null;
           console.log(`[WhatsApp:${this.userId}] connected`);
+          this.recordEvent('WhatsApp 已連線');
+          this.attempt = null;
           this.setStatus({
             state: 'connected',
             qrDataUrl: null,
@@ -310,6 +412,9 @@ export class WhatsAppSession {
             `[WhatsApp:${this.userId}] connection closed: code=${statusCode ?? 'none'} reason="${redactDigits(errMessage || '')}"` +
               (this.status.pairingCode ? ` pairingCodeAge=${this.pairingAgeSec()}s` : '')
           );
+
+          this.recordEvent(describeClose(statusCode, redactDigits(errMessage || '')));
+          if (this.attempt) this.attempt.closeCode = statusCode ?? 0;
 
           this.sock = null;
           this.socketOpenedAt = 0;
@@ -378,6 +483,7 @@ export class WhatsAppSession {
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       console.error(`[WhatsApp:${this.userId}] connect error:`, err);
+      this.recordEvent(`無法建立連線：${redactDigits(errMsg)}`);
       this.sock = null;
       this.setStatus({ state: 'disconnected', qrDataUrl: null, ...NO_PAIRING_CODE, lastError: errMsg });
     }
@@ -409,6 +515,8 @@ export class WhatsAppSession {
 
     this.pairingInFlight = true;
     console.log(`[WhatsApp:${this.userId}] pairing code requested for ${maskPhone(phone)}`);
+    const attempt = this.startAttempt(maskPhone(phone));
+    this.recordEvent(`要求配對碼（號碼 ${maskPhone(phone)}）`);
     try {
       // If an unlinked socket has been open > 15s, close it first so we get a fresh pairing window without duplicate sockets
       if (this.sock && Date.now() - this.socketOpenedAt > 15_000) {
@@ -454,11 +562,15 @@ export class WhatsAppSession {
         lastError: null,
       });
       console.log(`[WhatsApp:${this.userId}] pairing code issued for ${maskPhone(phone)}`);
+      attempt.issued = true;
+      this.recordEvent('已發出配對碼');
 
       return this.getStatus();
     } catch (err) {
       const reason = redactDigits(err instanceof Error ? err.message : String(err));
       console.warn(`[WhatsApp:${this.userId}] pairing code request failed for ${maskPhone(phone)}: ${reason}`);
+      attempt.failure = reason;
+      this.recordEvent(`產生配對碼失敗：${reason}`);
       throw err;
     } finally {
       this.pairingInFlight = false;
@@ -484,6 +596,8 @@ export class WhatsAppSession {
 
   async logout(): Promise<void> {
     this.manualDisconnect = true;
+    this.attempt = null;
+    this.recordEvent('已按登出並清除配對資料');
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;

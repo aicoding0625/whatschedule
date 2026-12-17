@@ -6,6 +6,7 @@ import type {
   ICloudCalendarInfo,
   TodoItem,
   User,
+  WhatsAppDiagnosticsReport,
   WhatsAppStatus,
 } from './types';
 
@@ -149,6 +150,7 @@ export const api = {
 
   getWhatsAppStatus: () =>
     request<{ status: WhatsAppStatus }>('/api/whatsapp/status').then((r) => r.status),
+  checkWhatsApp: () => request<WhatsAppDiagnosticsReport>('/api/whatsapp/diagnostics'),
   listWhatsAppGroups: () =>
     request<{ groups: Array<{ jid: string; subject: string }> }>('/api/whatsapp/groups').then(
       (r) => r.groups

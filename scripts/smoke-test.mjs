@@ -155,6 +155,9 @@ try {
   const updUnauth = await fetch(`${srv.base}/api/system/self-update`, { method: 'POST' });
   assert(updUnauth.status === 401, '/api/system/self-update requires owner session auth');
 
+  const diagUnauth = await fetch(`${srv.base}/api/whatsapp/diagnostics`);
+  assert(diagUnauth.status === 401, '/api/whatsapp/diagnostics requires owner session auth');
+
   // Forgot password via WhatsApp OTP validation
   const otpReqOffline = await fetch(`${srv.base}/api/auth/forgot-password/request`, {
     method: 'POST',
@@ -748,7 +751,9 @@ assert(
 
 // A timed-out socket leaves a readable notice, and disconnect() drops a live code
 const expiring = new WhatsAppSession(user.id, pool, { socketFactory: fakeSocketFactory, skipVersionFetch: true });
+assert(expiring.getDiagnosis().title.includes('還沒有配對記錄'), 'Diagnosis: no attempt yet');
 await expiring.requestPairingCode('85291234567');
+assert(expiring.getDiagnosis().title.includes('配對碼有效'), 'Diagnosis: waiting for the phone');
 const oldEv = fakeEv;
 oldEv.emit('connection.update', {
   connection: 'close',
@@ -758,7 +763,26 @@ assert(
   (expiring.getStatus().lastError || '').includes('配對碼已失效'),
   'Fake-socket pairing: expired code shows a readable notice'
 );
+const expiredDiag = expiring.getDiagnosis();
+assert(
+  expiredDiag.level === 'problem' && expiredDiag.title.includes('配對碼已失效'),
+  'Diagnosis: expired code never accepted by the phone'
+);
+assert(
+  !JSON.stringify(expiredDiag).includes('85291234567') && !JSON.stringify(expiredDiag).includes('1234-5678'),
+  'Diagnosis: report contains neither the full number nor the code'
+);
 await expiring.disconnect();
+
+const accepted = new WhatsAppSession(user.id, pool, { socketFactory: fakeSocketFactory, skipVersionFetch: true });
+await accepted.requestPairingCode('85291234567');
+fakeEv.emit('creds.update', { registered: true });
+fakeEv.emit('connection.update', {
+  connection: 'close',
+  lastDisconnect: { error: Object.assign(new Error('Connection Failure'), { output: { statusCode: 401 } }) },
+});
+assert(accepted.getDiagnosis().title.includes('手機已接受，但之後連線失敗'), 'Diagnosis: accepted then refused');
+await accepted.disconnect();
 
 const replaced = new WhatsAppSession(user.id, pool, { socketFactory: fakeSocketFactory, skipVersionFetch: true });
 await replaced.requestPairingCode('85291234567');
