@@ -590,6 +590,7 @@ import {
   deleteEvent,
   getEventById,
   getPendingActions,
+  listEvents,
   pushUndoBatch,
   savePendingActions,
   closeDatabase,
@@ -678,6 +679,35 @@ const restoredEv = getEventById(user.id, evUndo.id);
 assert(
   rUndo.mutated === true && Boolean(restoredEv) && restoredEv.title === 'Event For Undo Restore',
   'Undo test: replying "回退" restores deleted event from saved snapshot'
+);
+
+// Newly created events/todos can be undone too, including ones executed through "確認"
+savePendingActions(
+  user.id,
+  JSON.stringify([
+    { type: 'create_event', title: 'Undo Created Event', startTime: '2026-12-24T09:00:00+08:00', endTime: '2026-12-24T10:00:00+08:00' },
+    { type: 'create_todo', title: 'Undo Created Todo' },
+  ]),
+  '新增行程與待辦',
+  5 * 60 * 1000
+);
+const rCreate = await processAssistantMessage(user.id, '確認', 'whatsapp');
+const createdEv = listEvents(user.id, '2026-12-24T00:00:00+08:00', '2026-12-24T23:59:59+08:00').find((e) => e.title === 'Undo Created Event');
+assert(rCreate.mutated === true && Boolean(createdEv), 'Undo create: confirmed creation exists');
+assert(rCreate.reply.includes('回退'), 'Undo create: reply offers 回退 after a creation');
+const rUndoCreate = await processAssistantMessage(user.id, '回退', 'whatsapp');
+assert(
+  rUndoCreate.mutated === true &&
+    !getEventById(user.id, createdEv.id) &&
+    rUndoCreate.reply.includes('已撤銷新增的行程') &&
+    rUndoCreate.reply.includes('已撤銷新增的待辦'),
+  'Undo create: replying "回退" removes the created event and todo'
+);
+// The deletion executed earlier through "確認" is on the undo stack as well
+const rUndoConfirmed = await processAssistantMessage(user.id, '回退', 'whatsapp');
+assert(
+  rUndoConfirmed.mutated === true && getEventById(user.id, evConfirm.id)?.title === 'Event To Confirm Delete',
+  'Undo confirmed: "回退" restores an event deleted through "確認"'
 );
 
 assert(

@@ -572,9 +572,12 @@ const DESTRUCTIVE_ACTION_TYPES = new Set([
   'complete_todo',
 ]);
 
+/** `before` is the state to restore; for `create` it is the new item, which undo removes */
 type UndoItem =
-  | { kind: 'event'; op: 'update' | 'delete'; before: CalendarEvent }
-  | { kind: 'todo'; op: 'update' | 'delete'; before: TodoItem };
+  | { kind: 'event'; op: 'create' | 'update' | 'delete'; before: CalendarEvent }
+  | { kind: 'todo'; op: 'create' | 'update' | 'delete'; before: TodoItem };
+
+const UNDO_HINT = '（如需還原剛剛的動作，直接回覆「回退」即可）';
 
 function executeRawAction(
   userId: string,
@@ -606,7 +609,11 @@ function executeRawAction(
       source,
     });
     pushEventToICloud(userId, created).catch(() => {});
-    return { mutated: true, actionTag: `create_event:${created.id}` };
+    return {
+      mutated: true,
+      actionTag: `create_event:${created.id}`,
+      undoItem: { kind: 'event', op: 'create', before: created },
+    };
   }
 
   if ((actionType === 'update_event' || actionType === 'update') && eventId) {
@@ -657,7 +664,11 @@ function executeRawAction(
       dueDate: rawDue,
       source,
     });
-    return { mutated: true, actionTag: `create_todo:${created.id}` };
+    return {
+      mutated: true,
+      actionTag: `create_todo:${created.id}`,
+      undoItem: { kind: 'todo', op: 'create', before: created },
+    };
   }
 
   if (actionType === 'complete_todo' && todoId) {
@@ -766,7 +777,7 @@ export async function processAssistantMessage(
       const rawBatch = popUndoBatch(userId);
       if (!rawBatch) {
         return {
-          reply: `ℹ️ 目前沒有可回退的修改或刪除紀錄。${buildTodayRemainingFooter(userId, tz)}`,
+          reply: `ℹ️ 目前沒有可回退的動作紀錄。${buildTodayRemainingFooter(userId, tz)}`,
           mutated: false,
           actions: [],
         };
@@ -776,7 +787,25 @@ export async function processAssistantMessage(
       try {
         const items = JSON.parse(rawBatch) as UndoItem[];
         for (const item of [...items].reverse()) {
-          if (item.kind === 'event') {
+          if (item.op === 'create') {
+            // Undoing an addition means removing it again; it may already be gone
+            const label = item.kind === 'event' ? '行程' : '待辦';
+            if (item.kind === 'event') {
+              const current = getEventById(userId, item.before.id);
+              if (current && deleteEvent(userId, current.id)) {
+                deleteEventFromICloud(userId, current).catch(() => {});
+                restoredTags.push(`undo_create_event:${current.id}`);
+                restoredLines.push(`• 已撤銷新增的行程「${current.title}」`);
+              } else {
+                restoredLines.push(`• 新增的行程「${item.before.title}」已不存在，無需撤銷`);
+              }
+            } else if (deleteTodo(userId, item.before.id)) {
+              restoredTags.push(`undo_create_todo:${item.before.id}`);
+              restoredLines.push(`• 已撤銷新增的${label}「${item.before.title}」`);
+            } else {
+              restoredLines.push(`• 新增的${label}「${item.before.title}」已不存在，無需撤銷`);
+            }
+          } else if (item.kind === 'event') {
             const restored = restoreEventSnapshot(userId, item.before);
             pushEventToICloud(userId, restored).catch(() => {});
             restoredTags.push(`undo_event:${restored.id}`);
@@ -799,7 +828,7 @@ export async function processAssistantMessage(
           (restoredLines.length > 0
             ? `↩️ 已回退上一筆異動：\n${restoredLines.join('\n')}`
             : '⚠️ 無法還原上一筆紀錄。') + buildTodayRemainingFooter(userId, tz),
-        mutated: restoredLines.length > 0,
+        mutated: restoredTags.length > 0,
         actions: restoredTags,
       };
     }
@@ -875,6 +904,7 @@ export async function processAssistantMessage(
       let mutated = false;
       const executed: string[] = [];
       const results: string[] = [];
+      const confirmedUndo: UndoItem[] = [];
       try {
         const list = JSON.parse(pending.actionsJson) as RawAIAction[];
         for (const raw of list) {
@@ -884,6 +914,7 @@ export async function processAssistantMessage(
             if (r.mutated && r.actionTag) {
               mutated = true;
               executed.push(r.actionTag);
+              if (r.undoItem) confirmedUndo.push(r.undoItem);
               results.push(`✅ ${desc}`);
             } else {
               results.push(`⚠️ 未找到或無法執行：${desc}`);
@@ -897,10 +928,12 @@ export async function processAssistantMessage(
       }
       clearPendingActions(userId);
       lastImageByUser.delete(userId);
+      if (confirmedUndo.length > 0) pushUndoBatch(userId, JSON.stringify(confirmedUndo));
       const reply =
         (results.length > 0
           ? `已處理確認項目：\n${results.join('\n')}`
           : '⚠️ 找不到可執行的目標項目（可能已變更或刪除）。') +
+        (confirmedUndo.length > 0 ? `\n${UNDO_HINT}` : '') +
         buildTodayRemainingFooter(userId, tz);
       return { reply, mutated, actions: executed };
     }
@@ -1033,7 +1066,7 @@ export async function processAssistantMessage(
   let replyText = stripUndoHint(stripTodayFooter(aiOutput.reply || '✅ 已處理完成！'));
   if (undoItems.length > 0) {
     pushUndoBatch(userId, JSON.stringify(undoItems));
-    replyText += '\n（如需還原剛剛的修改／刪除，直接回覆「回退」即可）';
+    replyText += `\n${UNDO_HINT}`;
   }
   const isBoardUrlReply = replyText.includes('/board');
   if (!isBoardUrlReply) {
