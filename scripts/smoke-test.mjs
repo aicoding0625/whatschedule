@@ -594,7 +594,7 @@ import {
   savePendingActions,
   closeDatabase,
 } from './dist/server/db.js';
-import { processAssistantMessage } from './dist/server/ai.js';
+import { processAssistantMessage, stripUndoHint } from './dist/server/ai.js';
 import { WhatsAppPool, WhatsAppSession, normalizePairingPhone } from './dist/server/whatsapp.js';
 
 const assert = (cond, msg) => {
@@ -678,6 +678,13 @@ const restoredEv = getEventById(user.id, evUndo.id);
 assert(
   rUndo.mutated === true && Boolean(restoredEv) && restoredEv.title === 'Event For Undo Restore',
   'Undo test: replying "回退" restores deleted event from saved snapshot'
+);
+
+assert(
+  stripUndoHint('已幫你取消 Driving Range 行程！\\n(如需還原剛剛的修改 / 刪除，直接回覆「回退」即可)') === '已幫你取消 Driving Range 行程！' &&
+    stripUndoHint('完成\\n（如需還原剛剛的修改／刪除，直接回覆「回退」即可）') === '完成' &&
+    stripUndoHint('已回退上一筆異動：\\n- Gym (12/18)') === '已回退上一筆異動：\\n- Gym (12/18)',
+  'Undo hint: echoed copies are stripped, other text is untouched'
 );
 
 // --- Fake-socket WhatsApp pairing code lifecycle tests ---

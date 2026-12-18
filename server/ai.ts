@@ -516,6 +516,11 @@ function stripTodayFooter(text: string): string {
   return text.replace(/\n+─{5,}\n📅 今日[\s\S]*$/, '').trimEnd();
 }
 
+/** The undo hint is appended by code; drop any copy the LLM echoed from history so it never appears twice */
+export function stripUndoHint(text: string): string {
+  return text.replace(/\s*[（(][^（）()\n]*「回退」[^（）()\n]*[）)]/g, '').trimEnd();
+}
+
 function buildTodayRemainingFooter(userId: string, timeZone: string): string {
   const now = new Date();
   const offset = getTimezoneOffsetString(now, timeZone);
@@ -961,7 +966,7 @@ export async function processAssistantMessage(
       : recentLogs;
   const history = trimmedHistory.slice(-8).map((m) => ({
     role: (m.direction === 'in' ? 'user' : 'model') as 'user' | 'model',
-    text: m.direction === 'out' ? stripTodayFooter(m.text) : m.text,
+    text: m.direction === 'out' ? stripUndoHint(stripTodayFooter(m.text)) : m.text,
   }));
 
   let aiOutput: AIOutput;
@@ -1025,7 +1030,7 @@ export async function processAssistantMessage(
     }
   }
 
-  let replyText = stripTodayFooter(aiOutput.reply || '✅ 已處理完成！');
+  let replyText = stripUndoHint(stripTodayFooter(aiOutput.reply || '✅ 已處理完成！'));
   if (undoItems.length > 0) {
     pushUndoBatch(userId, JSON.stringify(undoItems));
     replyText += '\n（如需還原剛剛的修改／刪除，直接回覆「回退」即可）';
